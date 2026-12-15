@@ -1,5 +1,16 @@
 # Foto 3D — primeira versão
 
+## Login Hugging Face no Foto 3D (v2.1, experimental)
+
+A página `direto.html` agora inclui **Entrar com Hugging Face**, via OAuth 2 Authorization Code + PKCE e cliente público CIMD em `.well-known/oauth-cimd`. Não exige senha, segredo OAuth nem token de acesso inserido manualmente. Após o login, o token de acesso de curta duração fica apenas em `sessionStorage` no navegador e é enviado ao cliente Gradio para realizar as solicitações autenticadas. Ele não é commitado no GitHub e é descartado ao clicar **Sair da conta** ou fechar a aba.
+
+> Atenção: armazenamento na sessão do navegador não equivale a um backend confidencial, e extensões/scripts maliciosos ainda podem ter acesso à sessão. Para um aplicativo multiusuário em produção, preferir backend que proteja tokens e restrinja provedores.
+
+A autorização pública depende de o Hugging Face aceitar o cliente CIMD e permitir requisições cross-origin ao token endpoint. O login e as gerações autenticadas **ainda não foram testados ponta a ponta** na sessão real de um usuário. Se apresentar erro, consulte a mensagem de autenticação. A cota ZeroGPU pessoal continua limitada; **autenticação não cria mais GPU nem garante acesso**.
+
+Referências: https://huggingface.co/docs/hub/oauth e https://huggingface.co/docs/hub/spaces-oauth.
+
+
 ## Roteamento de três geradores (v1.7, experimental)
 
 A página `direto.html` usa, nesta ordem:
