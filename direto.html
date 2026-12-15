@@ -105,7 +105,7 @@ async function tryReserve(primaryError){
   const result=await second.predict(runApi,['Run',image,prep[2],0.85,'None',-1,1024]);
   const outputs=getData(result);
   const model=outputs[4];
-  const url=fileUrl(model);
+  const url=fileUrl(model,'https://stabilityai-stable-fast-3d.hf.space');
   if(!url)throw Error('O gerador reserva não disponibilizou arquivo GLB. Saída: '+diagnose(model)+'.');
   showLink('glb',url,'foto3d-reserva.glb');
   document.getElementById('resultText').textContent='Modelo gerado pelo Stable Fast 3D usando uma foto. Baixe o GLB e converta em STL no fatiador. As outras 3 fotos não foram usadas no modo reserva.';
