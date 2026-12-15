@@ -1,5 +1,18 @@
 # Foto 3D — primeira versão
 
+## Roteamento de três geradores (v1.7, experimental)
+
+A página `direto.html` usa, nesta ordem:
+
+1. `tencent/Hunyuan3D-2mv`: usa até quatro fotos e tenta exportar STL;
+2. `stabilityai/stable-fast-3d`: reserva com uma foto frontal, exportação GLB;
+3. `microsoft/TRELLIS.2`: terceira tentativa com uma foto frontal, exportação GLB.
+
+Os provedores 2 e 3 são tentados **somente após falhas técnicas**, desde que a resposta anterior não indique cota ZeroGPU compartilhada esgotada. Quando a cota de GPU do Hugging Face acabar, o fluxo interrompe as tentativas e orienta a aguardar ou usar a sessão autenticada no gerador original. Isto evita prometer cotas independentes que não existem.
+
+Os endpoints de Gradio podem mudar a qualquer momento. A integração foi publicada no código, mas **não foi validada ponta a ponta com geração real**. O GLB dos provedores de reserva poderá precisar de conversão externa para STL ou 3MF. Nenhuma senha/token é armazenada no projeto.
+
+
 ## Integração direta experimental (dezembro de 2026)
 
 A página `direto.html` utiliza `@gradio/client` para tentar chamar o Space público `tencent/Hunyuan3D-2mv`, enviar fotos frente/costas/esquerda/direita, receber o GLB e solicitar a conversão STL pelo próprio Gradio. Ela está ligada à página inicial.
