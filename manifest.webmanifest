@@ -1,0 +1,27 @@
+{
+  "id": "/foto3d/",
+  "name": "Foto 3D — Gerador e Impressão",
+  "short_name": "Foto 3D",
+  "description": "Gere modelos 3D a partir de fotos e baixe arquivos para impressão 3D.",
+  "start_url": "./direto.html?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#081323",
+  "theme_color": "#12213a",
+  "lang": "pt-BR",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
