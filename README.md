@@ -1,0 +1,43 @@
+# Foto 3D — primeira versão
+
+Projeto para enviar de 1 a 4 fotografias e preparar modelos de impressão 3D.
+
+## O que já funciona
+- Interface web responsiva com quatro campos de fotos.
+- Configuração do maior eixo em milímetros.
+- Recebimento e visualização de uma malha STL devolvida por um servidor compatível.
+- Download de STL e tentativa de exportação 3MF no navegador.
+
+## O que ainda depende de implantação e testes
+A geração real por IA **não está ligada automaticamente**. GitHub Pages hospeda apenas a interface; a opção "Gerar" requer um servidor de GPU rodando `backend/server.py`, que implemente `POST /generate`. A função experimental usa o modelo multivista open source `tencent/Hunyuan3D-2mv`, inspirado no exemplo oficial em:
+https://github.com/Tencent-Hunyuan/Hunyuan3D-2/blob/main/examples/shape_gen_multiview.py
+
+O exemplo oficial mostra frente, esquerda e costas. A vista direita ainda precisa de compatibilidade confirmada. Resultados de IA são aproximações e **não** substituem medição dimensional de peças mecânicas.
+
+## Publicar a interface pelo GitHub Pages
+1. No repositório, abra **Settings → Pages**.
+2. Em **Build and deployment**, selecione **Deploy from a branch**.
+3. Escolha `main` e `/(root)`, e clique em **Save**.
+4. A página deverá aparecer em https://bwrafael01-png.github.io/foto3d/ após o deploy.
+
+## Executar o servidor (requer GPU)
+O backend é código experimental, não um deploy gratuito garantido. Ele usa Python, PyTorch, FastAPI e as bibliotecas e pesos do Hunyuan3D-2. A instalação depende de sistema compatível e de uma GPU NVIDIA com memória suficiente. Siga as orientações oficiais:
+https://github.com/Tencent-Hunyuan/Hunyuan3D-2
+
+Dependências complementares do adaptador em `backend/requirements-extra.txt`.
+A variável de ambiente `ALLOWED_ORIGINS` deve conter a origem autorizada da interface (sem barra final), por exemplo `https://bwrafael01-png.github.io`.
+
+Após instalar o Hunyuan3D-2 no ambiente e suas dependências, inicie:
+```bash
+uvicorn backend.server:app --host 0.0.0.0 --port 7860
+```
+Coloque o backend atrás de HTTPS público com CORS configurado. Na interface abra **Configuração do servidor de IA** e informe sua URL.
+
+## Custo
+O código é gratuito, mas **GPU na nuvem não é necessariamente gratuita**. ZeroGPU, Spaces e outros provedores possuem elegibilidade, filas e quotas. Não há backend gratuito confirmado/implantado neste projeto. Não informe chaves secretas na página do GitHub Pages.
+
+## Segurança e privacidade
+Não envie imagens sensíveis a um backend desconhecido. Um endpoint público sem autenticação pode ser usado por terceiros e gastar recursos. Configure controles de acesso e limites antes de expor o serviço.
+
+## Impressão 3D
+Sempre confira a integridade da malha, espessuras, base, suportes e dimensões no fatiador. Use STL caso a exportação 3MF do navegador não funcione.
