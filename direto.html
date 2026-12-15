@@ -7,7 +7,7 @@
 <body><main><header><div><h1>📷 Foto <span>3D</span></h1><p class="muted">Envie suas fotos e baixe o modelo gerado na nuvem.</p></div><a href="./">← Voltar ao início</a></header>
 <section><h2>1. Adicione as fotos do objeto</h2><p class="muted">Use a frente como foto principal. Adicione costas e lados para melhorar a reconstrução. Aceita de 1 a 4 vistas.</p><div class="grid" id="photos"></div></section>
 <section><h2>2. Gere seu modelo 3D</h2><p class="muted">Motor: Tencent Hunyuan3D-2mv, executado no Hugging Face. Uso gratuito sujeito a filas, limites e regras do serviço.</p>
-<p><button class="button" id="generate">✨ Gerar modelo agora</button></p><div id="status" role="status" aria-live="polite">Pronto para receber suas fotos.</div>
+<p class="buttonRow"><button class="button" id="generate">✨ Gerar modelo agora</button><button class="button alt" id="regenerate" disabled>🔄 Refazer modelo</button></p><p class="muted" id="attempts">Tentativas realizadas: 0</p><div id="status" role="status" aria-live="polite">Pronto para receber suas fotos.</div>
 <details><summary>Se aparecer erro de cota ou de acesso</summary><p class="muted">Entre no Hugging Face e tente o gerador original. Alguns Spaces ZeroGPU não permitem chamadas automáticas anônimas de sites externos ou exigem autenticação.</p><a href="https://huggingface.co/spaces/tencent/Hunyuan3D-2mv" target="_blank" rel="noopener">Abrir gerador original ↗</a></details></section>
 <section><h2>3. Baixe para imprimir</h2><div id="result"><p class="muted" id="resultText">Após a geração e a exportação, os downloads aparecerão aqui.</p>
 <div class="buttonRow"><a class="button green hidden" id="stl" download="foto3d.stl">⬇ Baixar STL</a><a class="button alt hidden" id="glb" download="foto3d.glb">⬇ Baixar GLB</a></div></div>
@@ -28,7 +28,7 @@ for(let i=0;i<4;i++){
  let url=null;
  inp.addEventListener('change',()=>{if(url)URL.revokeObjectURL(url);tile.querySelector('img')?.remove();photos[i]=inp.files?.[0]||null;if(photos[i]){url=URL.createObjectURL(photos[i]);const img=document.createElement('img');img.src=url;tile.insertBefore(img,icon);icon.textContent='✓';name.textContent=views[i]}else{icon.textContent='＋'}});
 }
-const stat=document.getElementById('status'),run=document.getElementById('generate');
+const stat=document.getElementById('status'),run=document.getElementById('generate'),again=document.getElementById('regenerate');let attempts=0;
 const setStatus=(msg,bad=false)=>{stat.textContent=msg;stat.classList.toggle('bad',bad)};
 function pickEndpoint(api,preferred,keywords,minParams){
  const named=api?.named_endpoints||{};
@@ -37,52 +37,81 @@ function pickEndpoint(api,preferred,keywords,minParams){
  const found=keys.find(k=>keywords.some(w=>k.toLowerCase().includes(w))&&(named[k]?.parameters?.length??0)>=minParams);
  return found||null;
 }
-function fileUrl(v){
- if(typeof v==='string'&&/^https:\/\//i.test(v))return v;
- if(v&&typeof v==='object'){
-   for(const key of ['url','download_url']){if(typeof v[key]==='string'&&/^https:\/\//i.test(v[key]))return v[key]}
+// A resposta Gradio pode conter {path,url}, {value:{path,url}}, listas e atualizações.
+function unwrapFile(v,depth=0){
+ if(depth>6||v==null)return null;
+ if(typeof v==='string')return v;
+ if(Array.isArray(v)){for(const item of v){const x=unwrapFile(item,depth+1);if(x)return x}return null}
+ if(typeof v==='object'){
+  for(const key of ['value','file','data','url','download_url','path','name']){
+   if(v[key]!=null){const x=unwrapFile(v[key],depth+1);if(x)return x}
+  }
  }
  return null;
+}
+function fileUrl(v){
+ const raw=unwrapFile(v);
+ if(typeof raw!=='string'||!raw.trim())return null;
+ if(/^https?:\/\//i.test(raw))return raw;
+ // Caminhos do cache Gradio devem ser obtidos pela rota de arquivo do Space.
+ const host='https://tencent-hunyuan3d-2mv.hf.space';
+ if(raw.startsWith('/file='))return host+raw;
+ if(raw.startsWith('/gradio_api/file='))return host+raw;
+ if(raw.startsWith('file='))return host+'/'+raw;
+ if(raw.startsWith('/'))return host+'/gradio_api/file='+encodeURIComponent(raw);
+ return null;
+}
+function fileArgument(v){
+ if(v&&typeof v==='object'&&v.value!==undefined)return v.value;
+ return v;
 }
 function showLink(id,url,name){
  const a=document.getElementById(id);a.href=url;a.download=name;a.classList.remove('hidden');
 }
 function getData(res){return res?.data||res?.output||[]}
-run.addEventListener('click',async()=>{
- if(!photos[0]){setStatus('Envie pelo menos a foto de frente. O modelo da Tencent utiliza a frente como referência principal.',true);return}
+async function executeGeneration(){
+ if(!photos[0]){setStatus('Envie pelo menos a foto de frente. O modelo usa essa vista como referência principal.',true);return}
  for(const f of photos){if(f&&f.size>10*1024*1024){setStatus('Cada foto deve ter até 10 MB.',true);return}}
- run.disabled=true;document.getElementById('stl').classList.add('hidden');document.getElementById('glb').classList.add('hidden');
+ run.disabled=true;again.disabled=true;
+ document.getElementById('stl').classList.add('hidden');
+ document.getElementById('glb').classList.add('hidden');
+ const seed=Math.floor(Math.random()*1000000000);
+ attempts++;document.getElementById('attempts').textContent='Tentativas realizadas: '+attempts+' · Semente atual: '+seed;
  try{
- setStatus('Conectando à Tencent no Hugging Face...');
- const app=await Client.connect(SPACE);
- const api=await app.view_api();
- const generateName=pickEndpoint(api,'/shape_generation',['shape_generation','gen_shape'],13);
- if(!generateName)throw Error('Não encontrei a função pública de geração. A Tencent pode ter alterado ou restringido a API.');
- const args=[
- '', null,
- ...photos.map(f=>f?handle_file(f):null),
- 5,5,1234,256,true,8000,true
- ];
- setStatus('Fotos enviadas. O serviço pode colocar a geração em uma fila gratuita...');
- const generation=await app.predict(generateName,args);
- const data=getData(generation);
- const modelFile=data[0];
- const modelUrl=fileUrl(modelFile);
- if(!modelUrl)throw Error('A IA respondeu, mas não forneceu uma URL de modelo 3D utilizável.');
- showLink('glb',modelUrl,'foto3d.glb');
- document.getElementById('resultText').textContent='Modelo gerado! Preparando a exportação em STL...';
- const exportName=pickEndpoint(api,'/on_export_click',['on_export_click','export'],6);
- if(!exportName){setStatus('Modelo gerado em GLB, mas a função de exportação STL não está pública. Baixe o GLB e converta no fatiador.',true);return}
- setStatus('Modelo gerado. Solicitando arquivo STL à Tencent...');
- const exported=await app.predict(exportName,[modelFile,null,'stl',false,false,10000]);
- const resultFile=getData(exported)[1];
- const stlUrl=fileUrl(resultFile);
- if(!stlUrl)throw Error('O serviço não retornou o endereço de download STL.');
- showLink('stl',stlUrl,'foto3d.stl');
- document.getElementById('resultText').textContent='Seu modelo está pronto! Clique em Baixar STL para salvar no computador.';
- setStatus('✅ Modelo 3D gerado e exportado. Se o navegador abrir o arquivo, use Salvar como.');
+  setStatus('Conectando à Tencent no Hugging Face...');
+  const app=await Client.connect(SPACE);
+  const api=await app.view_api();
+  const generateName=pickEndpoint(api,'/shape_generation',['shape_generation','gen_shape'],13);
+  if(!generateName)throw Error('A função pública de geração não está disponível. O servidor pode ter alterado a API.');
+  const args=[null,null,...photos.map(f=>f?handle_file(f):null),5,5,seed,256,true,8000,false];
+  setStatus('Processando as fotos. O serviço pode entrar em uma fila gratuita...');
+  const generation=await app.predict(generateName,args);
+  const data=getData(generation);
+  const modelFile=data[0];
+  const modelUrl=fileUrl(modelFile);
+  if(!modelUrl){
+   throw Error('A IA retornou um resultado sem arquivo reconhecível. Tipo de resposta: '+(modelFile===undefined?'vazia':typeof modelFile)+'. Você pode tentar novamente.');
+  }
+  showLink('glb',modelUrl,'foto3d.glb');
+  document.getElementById('resultText').textContent='Modelo GLB gerado. Tentando exportar STL...';
+  const exportName=pickEndpoint(api,'/on_export_click',['on_export_click','export'],6);
+  if(!exportName){
+   setStatus('O GLB está disponível, mas a conversão STL não foi exposta pela API. Use o download GLB.',true);
+   return;
+  }
+  setStatus('Modelo gerado. Solicitando arquivo STL...');
+  const exported=await app.predict(exportName,[fileArgument(modelFile),null,'stl',false,false,10000]);
+  const expData=getData(exported);
+  const resultFile=expData[1];
+  const stlUrl=fileUrl(resultFile);
+  if(!stlUrl)throw Error('Modelo GLB pronto, mas a exportação STL não retornou um arquivo utilizável. Você pode baixar GLB ou tentar novamente.');
+  showLink('stl',stlUrl,'foto3d.stl');
+  document.getElementById('resultText').textContent='Modelo pronto! Use Baixar STL. Para gerar outra variação, use Refazer modelo.';
+  setStatus('✅ Modelo gerado. Você pode baixar STL ou refazer com uma semente diferente.');
  }catch(error){
- setStatus('Não foi possível concluir a geração automática. '+String(error?.message||error)+ '\nVocê ainda pode usar o gerador incorporado no Foto 3D.',true);
- }finally{run.disabled=false}
-});
+  setStatus('Não foi possível concluir: '+String(error?.message||error)+'\nSe necessário, use o gerador incorporado como alternativa.',true);
+ }finally{run.disabled=false;again.disabled=false}
+}
+run.addEventListener('click',executeGeneration);
+again.addEventListener('click',executeGeneration);
 </script></body></html>
