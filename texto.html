@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Foto 3D — Texto nítido para STL</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><meta name="theme-color" content="#12213a">
+<style>*{box-sizing:border-box}body{background:#081323;color:#edf5ff;font:15px system-ui,Arial;margin:0}main{max-width:950px;margin:auto;padding:18px}header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}h1{font-size:26px}a{color:#8dc5ff}section{background:#12213a;border:1px solid #30496d;border-radius:14px;padding:18px;margin:14px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:13px}label{display:block;color:#c4d8f2;font-size:14px}input{display:block;margin-top:7px;padding:11px;background:#081629;color:white;border:1px solid #536d91;border-radius:8px;max-width:100%;width:100%}button,.button{border:0;border-radius:10px;padding:12px 18px;background:#277bea;color:white;font-weight:700;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block}button:disabled{opacity:.45;cursor:not-allowed}.green{background:#168259}.alt{background:#2c4466}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.muted{color:#afc2dc}#viewer{background:#091527;height:410px;border-radius:12px;overflow:hidden}#viewer canvas{display:block}#status{white-space:pre-wrap;color:#bce2ff;padding-top:10px}small{color:#a9bdd5} @media(max-width:650px){#viewer{height:290px}}</style></head><body><main>
+<header><h1>✍️ Foto 3D · Texto nítido</h1><a href="./direto.html">← Voltar ao gerador</a></header>
+<section><h2>Criar letras em alto-relevo</h2><p class="muted">A IA pode borrar inscrições nas fotos. Este editor cria letras como geometria 3D real, em milímetros, sobre uma plaquinha separada. Não consome créditos de IA.</p>
+<div class="grid">
+<label>Texto <input id="txt" maxlength="40" value="RAFAEL 2026"></label>
+<label>Altura da letra (mm) <input id="size" type="number" min="4" max="25" value="8" step="1"></label>
+<label>Relevo das letras (mm) <input id="depth" type="number" min="0.6" max="3" value="1" step="0.2"></label>
+<label>Espessura da base (mm) <input id="base" type="number" min="2" max="8" value="3" step="0.5"></label>
+<label>Maior dimensão do modelo (mm) <input id="modelSize" type="number" min="20" max="300" value="100" step="5"></label>
+</div><div class="actions"><button id="create">Criar / atualizar plaquinha</button><button id="download" class="green" disabled>⬇ Baixar plaquinha STL</button></div><div id="status" role="status">Pronto para criar letras nítidas.</div></section>
+<section><h2>Prévia 3D</h2><div id="viewer"></div><p class="muted">Gire com o mouse ou o dedo. Use o zoom para conferir as letras.</p></section>
+<section><h2>Objeto + plaquinha para impressão</h2><p class="muted">Para exportar as duas peças juntas no mesmo STL, selecione o modelo GLB gerado no Foto 3D. As peças ficarão lado a lado sobre a mesa de impressão, <strong>sem união sólida</strong> ou gravação sobre superfícies irregulares.</p>
+<label>Carregar o arquivo GLB do objeto <input type="file" id="modelFile" accept=".glb,model/gltf-binary"></label>
+<p id="modelHint" class="muted">Se você veio do gerador, o aplicativo tentará usar o último GLB disponível nesta aba.</p>
+<div class="actions"><button id="combine" class="alt" disabled>⬇ Baixar STL com objeto + plaquinha</button></div>
+<p><small>Confirme dimensões, traços, suporte, faces e aderência no fatiador. Para unir letras à superfície ou entalhar baixo-relevo no objeto, será necessário um processo diferente de geometria booleana.</small></p></section>
+</main><script type="module">
+import * as THREE from 'https://esm.sh/three@0.170.0';
+import {FontLoader} from 'https://esm.sh/three@0.170.0/examples/jsm/loaders/FontLoader.js';
+import {TextGeometry} from 'https://esm.sh/three@0.170.0/examples/jsm/geometries/TextGeometry.js';
+import {STLExporter} from 'https://esm.sh/three@0.170.0/examples/jsm/exporters/STLExporter.js';
+import {GLTFLoader} from 'https://esm.sh/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
+import {OrbitControls} from 'https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js';
+const el=id=>document.getElementById(id), status=(msg,bad=false)=>{el('status').textContent=msg;el('status').style.color=bad?'#ffb6b6':'#bce2ff'};
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1b30);scene.add(new THREE.HemisphereLight(0xffffff,0x304b71,3));
+const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(2,5,6);scene.add(light);
+const camera=new THREE.PerspectiveCamera(45,1,.01,10000),area=el('viewer'),renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));area.append(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
+let plaque=null,loadedModel=null,font=null,fileUrl=null;
+function resetView(){
+ const box=new THREE.Box3();if(plaque)box.expandByObject(plaque);if(loadedModel)box.expandByObject(loadedModel);
+ const extent=new THREE.Vector3(),center=new THREE.Vector3();box.getSize(extent);box.getCenter(center);
+ const radius=Math.max(extent.x,extent.y,extent.z,30);
+ controls.target.copy(center);camera.position.set(center.x+radius*1.6,center.y+radius*1.2,center.z+radius*1.6);controls.update();
+}
+function resize(){const w=area.clientWidth,h=area.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
+new ResizeObserver(resize).observe(area);resize();renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera)});
+function values(){const text=el('txt').value.trim(),size=Number(el('size').value),depth=Number(el('depth').value),base=Number(el('base').value),modelSize=Number(el('modelSize').value);
+ if(!text)throw Error('Digite um texto.');
+ for(const [value,min,max,label] of [[size,4,25,'altura da letra'],[depth,.6,3,'relevo'],[base,2,8,'espessura'],[modelSize,20,300,'dimensão do modelo']]){
+ if(!Number.isFinite(value)||value<min||value>max)throw Error('Valor inválido para '+label+'.');
+ }
+ return {text,size,depth,base,modelSize};
+}
+async function loadFont(){if(font)return font;const response=await fetch('https://threejs.org/examples/fonts/helvetiker_bold.typeface.json');if(!response.ok)throw Error('Não foi possível carregar a fonte 3D.');font=new FontLoader().parse(await response.json());return font}
+function disposeGroup(group){if(!group)return;group.traverse(o=>{if(o.isMesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m?.dispose())}})}
+async function makePlate(){
+ const p=values();status('Construindo a plaquinha...');
+ const f=await loadFont();
+ const geo=new TextGeometry(p.text,{font:f,size:p.size,depth:p.depth,curveSegments:10,bevelEnabled:false});
+ geo.computeBoundingBox();const b=geo.boundingBox,width=b.max.x-b.min.x,height=b.max.y-b.min.y;
+ if(!(width>0&&height>0)||width>400){geo.dispose();throw Error('Texto muito longo ou sem caracteres válidos.')}
+ geo.translate(-b.min.x-width/2,-b.min.y-height/2,0);
+ geo.rotateX(-Math.PI/2);geo.translate(0,p.base/2,0);
+ const plateW=width+Math.max(8,p.size),plateD=height+Math.max(8,p.size);
+ const base=new THREE.Mesh(new THREE.BoxGeometry(plateW,p.base,plateD),new THREE.MeshStandardMaterial({color:0x2a83ef,roughness:.6}));
+ const letters=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0xf1f8ff,roughness:.65}));
+ const group=new THREE.Group();group.add(base,letters);
+ if(plaque){scene.remove(plaque);disposeGroup(plaque)}
+ plaque=group;scene.add(plaque);resetView();
+ el('download').disabled=false;el('combine').disabled=!loadedModel;
+ status('✅ Plaquinha criada. Dimensões aproximadas: '+plateW.toFixed(1)+' × '+plateD.toFixed(1)+' × '+(p.base+p.depth).toFixed(1)+' mm.');
+}
+function save(blob,name){const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),20000)}
+function exportStl(object){object.updateMatrixWorld(true);const data=new STLExporter().parse(object,{binary:true});return new Blob([data],{type:'model/stl'})}
+async function parseModel(bytes){
+ const result=await new GLTFLoader().parseAsync(bytes,'');
+ const obj=result.scene;const bounds=new THREE.Box3().setFromObject(obj);
+ if(bounds.isEmpty())throw Error('GLB sem geometria.');
+ const dimensions=new THREE.Vector3();bounds.getSize(dimensions);const max=Math.max(dimensions.x,dimensions.y,dimensions.z);
+ if(!(max>0))throw Error('GLB vazio.');
+ const size=values().modelSize;
+ obj.scale.setScalar(size/max);obj.updateMatrixWorld(true);
+ const b2=new THREE.Box3().setFromObject(obj),center=new THREE.Vector3();b2.getCenter(center);
+ obj.position.x-=center.x;obj.position.z-=center.z;obj.position.y-=b2.min.y;obj.updateMatrixWorld(true);
+ if(loadedModel){scene.remove(loadedModel);disposeGroup(loadedModel)}
+ loadedModel=obj;scene.add(loadedModel);el('combine').disabled=!plaque;resetView();
+}
+el('create').addEventListener('click',async()=>{el('create').disabled=true;try{await makePlate()}catch(e){status(String(e?.message||e),true)}finally{el('create').disabled=false}});
+el('download').addEventListener('click',()=>{try{if(!plaque)throw Error('Crie a plaquinha primeiro.');save(exportStl(plaque),'foto3d-plaquinha.stl')}catch(e){status(String(e.message||e),true)}});
+el('modelFile').addEventListener('change',async()=>{const file=el('modelFile').files?.[0];if(!file)return;try{status('Abrindo GLB...');await parseModel(await file.arrayBuffer());el('modelHint').textContent='Modelo carregado: '+file.name;status('✅ GLB carregado e pronto para exportação conjunta.')}catch(e){status('Falha ao abrir GLB: '+String(e.message||e),true)}});
+el('combine').addEventListener('click',()=>{try{
+ if(!plaque||!loadedModel)throw Error('Crie a plaquinha e carregue um GLB primeiro.');
+ const p=values(),root=new THREE.Group();
+ const model=loadedModel.clone(true);model.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(model);
+ const plate=plaque.clone(true),plateBounds=new THREE.Box3().setFromObject(plate);const spacing=5;
+ plate.position.x+=bounds.max.x+spacing+(plateBounds.max.x-plateBounds.min.x)/2;
+ plate.position.y+=p.base/2;
+ root.add(model,plate);save(exportStl(root),'foto3d-objeto-e-plaquinha.stl');
+ status('✅ STL com duas peças separadas exportado. Confira a posição no fatiador.');
+ }catch(e){status(String(e.message||e),true)}});
+async function restoreFromGenerator(){
+ const url=sessionStorage.getItem('foto3d.lastGLB');
+ if(!url)return;
+ try{
+  status('Tentando recuperar o GLB da geração anterior...');
+  const response=await fetch(url);
+  if(!response.ok)throw Error('arquivo indisponível');
+  await parseModel(await response.arrayBuffer());
+  el('modelHint').textContent='✅ Modelo da última geração carregado. Você também pode selecionar outro GLB.';
+  status('✅ Modelo anterior carregado.');
+ }catch(e){el('modelHint').textContent='Não foi possível recuperar automaticamente o último GLB. Baixe-o no gerador e selecione o arquivo aqui.';status('Crie sua plaquinha; o modelo pode ser importado manualmente.')}
+}
+makePlate().then(restoreFromGenerator).catch(e=>status(String(e.message||e),true));
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));
+</script></body></html>
