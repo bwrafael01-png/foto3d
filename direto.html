@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Foto 3D v1.7 | Três geradores automáticos</title>
+<title>Foto 3D v1.8 | Três geradores automáticos</title>
 <style>
 *{box-sizing:border-box}body{font:15px system-ui,Arial,sans-serif;background:#081323;color:#edf5ff;margin:0}main{max-width:1040px;margin:auto;padding:20px}h1{font-size:28px;margin:0}h1 span{color:#64aaff}h2{font-size:19px}.muted{color:#aabed8}header{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:5px 0 25px}a{color:#89c4ff}section{background:#12213a;border:1px solid #30496d;border-radius:16px;padding:20px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.tile{position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;border:2px dashed #425f85;min-height:180px;border-radius:12px;cursor:pointer;overflow:hidden;background:#0b192f;text-align:center}.tile input{display:none}.tile img{max-height:130px;max-width:98%;object-fit:contain}.tile strong{font-size:13px}.button{padding:13px 20px;border-radius:10px;border:0;background:#277bea;color:#fff;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}.button:disabled{opacity:.5;cursor:not-allowed}.button.green{background:#157854}.button.alt{background:#293e5b}.buttonRow{display:flex;flex-wrap:wrap;gap:10px}#status{padding:12px 0;color:#c7dcf5;white-space:pre-wrap;min-height:42px}#status.bad{color:#ffacac}.line{height:1px;background:#344d73;margin:18px 0}.hidden{display:none!important}#result{background:#0c172b;padding:14px;border-radius:11px}input[type=number]{padding:10px;color:white;background:#0a172b;border:1px solid #466084;border-radius:8px;width:105px}small{color:#98abc9}@media(max-width:730px){.grid{grid-template-columns:repeat(2,1fr)}main{padding:12px}.tile{min-height:155px}header{align-items:start;flex-direction:column}}
 </style></head>
-<body><main><header><div><h1>📷 Foto <span>3D</span></h1><p class="muted">Envie suas fotos e baixe o modelo gerado na nuvem. · <b>Atualização v1.7</b></p></div><a href="./">← Voltar ao início</a></header>
+<body><main><header><div><h1>📷 Foto <span>3D</span></h1><p class="muted">Envie suas fotos e baixe o modelo gerado na nuvem. · <b>Atualização v1.8</b></p></div><a href="./">← Voltar ao início</a></header>
 <section><h2>1. Adicione as fotos do objeto</h2><p class="muted">Use a frente como foto principal. Adicione costas e lados para melhorar a reconstrução. Aceita de 1 a 4 vistas.</p><div class="grid" id="photos"></div></section>
 <section><h2>2. Gere seu modelo 3D</h2><p class="muted">Três motores automáticos: Tencent Hunyuan3D-2mv (até quatro fotos) → Stable Fast 3D (foto frontal) → Microsoft TRELLIS.2 (foto frontal). Os três usam Hugging Face: uma cota compartilhada esgotada pode impedir todas as tentativas.</p>
 <p class="buttonRow"><button class="button" id="generate">✨ Gerar modelo agora</button><button class="button alt" id="regenerate" disabled>🔄 Refazer modelo</button></p><p class="muted" id="attempts">Tentativas realizadas: 0</p><div id="status" role="status" aria-live="polite">Pronto para receber suas fotos.</div>
@@ -81,14 +81,18 @@ function diagnose(v){
  return typeof v;
 }
 function modelFileCandidate(v){
+ // Gradio FileData exige um objeto (mapping). Não devolver string em entradas gr.File.
  if(v==null)return null;
- // O Gradio pode empacotar o arquivo em um update de componente.
- if(typeof v==='object'&&!Array.isArray(v)&&'value' in v)return modelFileCandidate(v.value);
- if(typeof v==='object'&&typeof v.path==='string')return v.path;
- if(typeof v==='object'&&typeof v.name==='string'&&v.name.includes('/'))return v.name;
- if(typeof v==='string')return v;
- return v;
+ if(typeof v==='object'&&v.value!==undefined)return modelFileCandidate(v.value);
+ const raw=typeof v==='string'?v:(typeof v?.path==='string'?v.path:(typeof v?.name==='string'?v.name:null));
+ if(!raw)return null;
+ return {
+   path:raw,
+   orig_name:(typeof v?.orig_name==='string'?v.orig_name:raw.split('/').pop()||'modelo.glb'),
+   meta:{_type:'gradio.FileData'}
+ };
 }
+function getUpdateValue(v){return v&&typeof v==='object'&&'value' in v?v.value:v}
 async function tryReserve(primaryError){
   setStatus('Gerador principal indisponível: '+String(primaryError?.message||primaryError).slice(0,240)+'\nTentando Stable Fast 3D automaticamente usando a foto de frente...');
   const second=await Client.connect(RESERVE_SPACE);
@@ -100,11 +104,12 @@ async function tryReserve(primaryError){
   const prepared=await second.predict(prepare,[image,0.85]);
   const prep=getData(prepared);
   // A preparação retorna: botão, imagem removida, imagem de fundo/estado, prévia, ...
-  if(!prep[2])throw Error('O gerador reserva não preparou a fotografia. Confira fundo e iluminação.');
+  if(!prep[2])throw Error('O Stable Fast 3D não retornou o estado da imagem para a reconstrução (fundo não removido).');
   setStatus('Gerador reserva conectado. Criando modelo a partir da foto de frente...');
-  const result=await second.predict(runApi,['Run',image,prep[2],0.85,'None',-1,1024]);
+  const state=getUpdateValue(prep[2]);
+  const result=await second.predict(runApi,['Run',image,state,0.85,'None',-1,1024]);
   const outputs=getData(result);
-  const model=outputs[4];
+  const model=getUpdateValue(outputs[4]);
   const url=fileUrl(model,'https://stabilityai-stable-fast-3d.hf.space');
   if(!url)throw Error('O gerador reserva não disponibilizou arquivo GLB. Saída: '+diagnose(model)+'.');
   showLink('glb',url,'foto3d-reserva.glb');
@@ -146,7 +151,7 @@ async function executeGeneration(){
   setStatus('Processando as fotos. O serviço pode entrar em uma fila gratuita...');
   const generation=await app.predict(generateName,args);
   const data=getData(generation);
-  const modelFile=data[0];
+  const modelFile=getUpdateValue(data[0]);
   const modelUrl=fileUrl(modelFile);
   // O primeiro resultado é o componente File oculto. Mesmo que o cliente não
   // exponha uma URL, a exportação pode aceitar sua referência de arquivo.
@@ -163,9 +168,10 @@ async function executeGeneration(){
     throw Error('O serviço não forneceu o arquivo de origem. Resultado: '+diagnose(modelFile)+'; saídas recebidas: '+data.length+'. A Tencent pode bloquear o retorno do componente oculto para clientes externos.');
   }
   setStatus('Geração finalizada. Solicitando conversão STL...');
+  // Exportação recebe componente gr.File: enviar FileData em vez de caminho string.
   const exported=await app.predict(exportName,[fileArg,null,'stl',false,false,10000]);
   const expData=getData(exported);
-  const resultFile=expData[1];
+  const resultFile=getUpdateValue(expData[1]);
   const stlUrl=fileUrl(resultFile);
   if(!stlUrl){
     throw Error('Exportação STL sem arquivo acessível. Resposta: '+diagnose(resultFile)+'; saídas: '+expData.length+'.');
