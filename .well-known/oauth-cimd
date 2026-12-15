@@ -1,0 +1,9 @@
+{
+  "client_id": "https://bwrafael01-png.github.io/foto3d/.well-known/oauth-cimd",
+  "client_name": "Foto 3D",
+  "redirect_uris": [
+    "https://bwrafael01-png.github.io/foto3d/direto.html"
+  ],
+  "token_endpoint_auth_method": "none",
+  "client_uri": "https://bwrafael01-png.github.io/foto3d/"
+}
