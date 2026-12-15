@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Foto 3D v2.0 | Três geradores automáticos</title>
+<title>Foto 3D v2.1 | Três geradores automáticos</title>
 <style>
 *{box-sizing:border-box}body{font:15px system-ui,Arial,sans-serif;background:#081323;color:#edf5ff;margin:0}main{max-width:1040px;margin:auto;padding:20px}h1{font-size:28px;margin:0}h1 span{color:#64aaff}h2{font-size:19px}.muted{color:#aabed8}header{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:5px 0 25px}a{color:#89c4ff}section{background:#12213a;border:1px solid #30496d;border-radius:16px;padding:20px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.tile{position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;border:2px dashed #425f85;min-height:180px;border-radius:12px;cursor:pointer;overflow:hidden;background:#0b192f;text-align:center}.tile input{display:none}.tile img{max-height:130px;max-width:98%;object-fit:contain}.tile strong{font-size:13px}.button{padding:13px 20px;border-radius:10px;border:0;background:#277bea;color:#fff;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}.button:disabled{opacity:.5;cursor:not-allowed}.button.green{background:#157854}.button.alt{background:#293e5b}.buttonRow{display:flex;flex-wrap:wrap;gap:10px}#status{padding:12px 0;color:#c7dcf5;white-space:pre-wrap;min-height:42px}#status.bad{color:#ffacac}.line{height:1px;background:#344d73;margin:18px 0}.hidden{display:none!important}#result{background:#0c172b;padding:14px;border-radius:11px}input[type=number]{padding:10px;color:white;background:#0a172b;border:1px solid #466084;border-radius:8px;width:105px}small{color:#98abc9}@media(max-width:730px){.grid{grid-template-columns:repeat(2,1fr)}main{padding:12px}.tile{min-height:155px}header{align-items:start;flex-direction:column}}
 </style></head>
-<body><main><header><div><h1>📷 Foto <span>3D</span></h1><p class="muted">Envie suas fotos e baixe o modelo gerado na nuvem. · <b>Atualização v2.0</b></p></div><a href="./">← Voltar ao início</a></header>
+<body><main><header><div><h1>📷 Foto <span>3D</span></h1><p class="muted">Envie suas fotos e baixe o modelo gerado na nuvem. · <b>Atualização v2.1</b></p></div><a href="./">← Voltar ao início</a></header>
+<section id="authPanel"><h2>🔐 Minha conta Hugging Face</h2><p class="muted">Conecte sua conta com o login oficial do Hugging Face. Não é necessário criar nem colar tokens. A sessão fica apenas nesta aba e termina ao fechar a aba ou sair.</p><div class="buttonRow"><button type="button" class="button" id="loginHF">Entrar com Hugging Face</button><button type="button" class="button alt hidden" id="logoutHF">Sair da conta</button></div><p id="authStatus" class="muted" role="status" aria-live="polite">Não conectado: as tentativas usam a cota de acesso público.</p><small>Mesmo autenticado, sua cota gratuita continua limitada. Se o login não for aceito, utilize o gerador original.</small></section>
 <section><h2>1. Adicione as fotos do objeto</h2><p class="muted">Use a frente como foto principal. Adicione costas e lados para melhorar a reconstrução. Aceita de 1 a 4 vistas.</p><div class="grid" id="photos"></div></section>
 <section><h2>2. Gere seu modelo 3D</h2><p class="muted">Três motores automáticos: Tencent Hunyuan3D-2mv (até quatro fotos) → Stable Fast 3D (foto frontal) → Microsoft TRELLIS.2 (foto frontal). Os três usam Hugging Face: uma cota compartilhada esgotada pode impedir todas as tentativas.</p>
 <p class="buttonRow"><button class="button" id="generate">✨ Gerar modelo agora</button><button class="button alt" id="regenerate" disabled>🔄 Refazer modelo</button></p><p class="muted" id="attempts">Tentativas realizadas: 0</p><div id="status" role="status" aria-live="polite">Pronto para receber suas fotos.</div>
@@ -19,6 +20,73 @@ import {Client, handle_file} from 'https://esm.sh/@gradio/client';
 import * as THREE from 'https://esm.sh/three@0.170.0';
 import {GLTFLoader} from 'https://esm.sh/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 import {STLExporter} from 'https://esm.sh/three@0.170.0/examples/jsm/exporters/STLExporter.js';
+const HF_CLIENT_ID='https://bwrafael01-png.github.io/foto3d/.well-known/oauth-cimd';
+const HF_REDIRECT='https://bwrafael01-png.github.io/foto3d/direto.html';
+const AUTH_STATE_KEY='foto3d.hf.pkce';
+const AUTH_TOKEN_KEY='foto3d.hf.session';
+let hfAccessToken=null;
+const loginButton=document.getElementById('loginHF'),logoutButton=document.getElementById('logoutHF'),authStatus=document.getElementById('authStatus');
+function base64url(bytes){return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function randomSafe(bytes=32){const a=new Uint8Array(bytes);crypto.getRandomValues(a);return base64url(a)}
+function setAuthUI(username){
+ const active=!!hfAccessToken;
+ loginButton.classList.toggle('hidden',active);
+ logoutButton.classList.toggle('hidden',!active);
+ authStatus.textContent=active?'✅ Conectado ao Hugging Face como '+(username||'usuário')+'. As gerações tentarão utilizar sua conta.':'Não conectado: as tentativas usam a cota de acesso público.';
+}
+async function startHfLogin(){
+ try{
+  if(!crypto?.subtle){throw Error('Seu navegador não permite criptografia segura nessa página.')}
+  const verifier=randomSafe(64),state=randomSafe(24);
+  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+  sessionStorage.setItem(AUTH_STATE_KEY,JSON.stringify({verifier,state,created:Date.now()}));
+  const url=new URL('https://huggingface.co/oauth/authorize');
+  const parameters={response_type:'code',client_id:HF_CLIENT_ID,redirect_uri:HF_REDIRECT,scope:'openid profile',state,code_challenge:base64url(hash),code_challenge_method:'S256'};
+  for(const [k,v] of Object.entries(parameters))url.searchParams.set(k,v);
+  window.location.assign(url.toString());
+ }catch(e){authStatus.textContent='Falha ao iniciar login: '+String(e?.message||e)}
+}
+async function verifyAccess(accessToken){
+ const response=await fetch('https://huggingface.co/api/whoami-v2',{headers:{Authorization:'Bearer '+accessToken},cache:'no-store'});
+ if(!response.ok)throw Error('O Hugging Face recusou a autenticação ('+response.status+').');
+ const profile=await response.json();
+ return profile.name||profile.fullname||'usuário';
+}
+async function completeHfLogin(){
+ const params=new URLSearchParams(location.search);
+ const code=params.get('code'),error=params.get('error');
+ const saved=sessionStorage.getItem(AUTH_TOKEN_KEY);
+ // Não deixar códigos temporários de autenticação na barra de endereços.
+ if(code||error)history.replaceState(null,'',HF_REDIRECT);
+ if(error){authStatus.textContent='Login cancelado ou recusado: '+error;sessionStorage.removeItem(AUTH_STATE_KEY);return}
+ if(code){
+  const pending=JSON.parse(sessionStorage.getItem(AUTH_STATE_KEY)||'null');
+  sessionStorage.removeItem(AUTH_STATE_KEY);
+  if(!pending||params.get('state')!==pending.state||Date.now()-pending.created>600000){authStatus.textContent='Sessão de login inválida ou expirada. Tente novamente.';return}
+  try{
+   const body=new URLSearchParams({grant_type:'authorization_code',client_id:HF_CLIENT_ID,redirect_uri:HF_REDIRECT,code,code_verifier:pending.verifier});
+   const response=await fetch('https://huggingface.co/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+   if(!response.ok)throw Error('Troca de autorização recusada ('+response.status+').');
+   const data=await response.json();
+   if(!data.access_token)throw Error('O serviço não retornou um token de sessão.');
+   const username=await verifyAccess(data.access_token);
+   hfAccessToken=data.access_token;
+   const expires=Date.now()+Math.max(0,(Number(data.expires_in)||3600)-60)*1000;
+   sessionStorage.setItem(AUTH_TOKEN_KEY,JSON.stringify({token:hfAccessToken,expires,username}));
+   setAuthUI(username);
+  }catch(e){authStatus.textContent='Login não concluído: '+String(e?.message||e)}
+  return;
+ }
+ if(saved){
+  try{const session=JSON.parse(saved);if(session.expires>Date.now()){const username=await verifyAccess(session.token);hfAccessToken=session.token;setAuthUI(username);return}}catch(e){}
+  sessionStorage.removeItem(AUTH_TOKEN_KEY);
+ }
+ setAuthUI(null);
+}
+loginButton.addEventListener('click',startHfLogin);
+logoutButton.addEventListener('click',()=>{hfAccessToken=null;sessionStorage.removeItem(AUTH_TOKEN_KEY);sessionStorage.removeItem(AUTH_STATE_KEY);setAuthUI(null)});
+await completeHfLogin();
+function gradioConnectOptions(){return hfAccessToken?{token:hfAccessToken}:undefined}
 const SPACE='tencent/Hunyuan3D-2mv';
 const RESERVE_SPACE='stabilityai/stable-fast-3d';
 const THIRD_SPACE='microsoft/TRELLIS.2';
@@ -99,7 +167,7 @@ function modelFileCandidate(v){
 function getUpdateValue(v){return v&&typeof v==='object'&&'value' in v?v.value:v}
 async function tryReserve(primaryError){
  setStatus('Hunyuan indisponível: '+String(primaryError?.message||primaryError).slice(0,180)+'\nTentando Stable Fast 3D pela foto frontal...');
- const second=await Client.connect(RESERVE_SPACE);
+ const second=await Client.connect(RESERVE_SPACE,gradioConnectOptions());
  const spec=await second.view_api();
  const runApi=pickEndpoint(spec,'/run_button',['run_button'],7);
  if(!runApi)throw Error('A função de geração do Stable Fast 3D não está disponível.');
@@ -121,7 +189,7 @@ async function tryReserve(primaryError){
 }
 async function tryTrellis(seed){
  setStatus('Geradores anteriores indisponíveis. Tentando Microsoft TRELLIS.2 com a foto de frente...');
- const client=await Client.connect(THIRD_SPACE);
+ const client=await Client.connect(THIRD_SPACE,gradioConnectOptions());
  const api=await client.view_api();
  const endpoint=pickEndpoint(api,'/generate_glb',['generate_glb'],17);
  if(!endpoint)throw Error('A API de geração GLB do TRELLIS.2 não está exposta. A integração precisa ser atualizada.');
@@ -187,7 +255,7 @@ async function executeGeneration(){
  attempts++;document.getElementById('attempts').textContent='Tentativas realizadas: '+attempts+' · Semente atual: '+seed;
  try{
   setStatus('Conectando à Tencent no Hugging Face...');
-  const app=await Client.connect(SPACE);
+  const app=await Client.connect(SPACE,gradioConnectOptions());
   const api=await app.view_api();
   const generateName=pickEndpoint(api,'/shape_generation',['shape_generation','gen_shape'],13);
   if(!generateName)throw Error('A função pública de geração não está disponível. O servidor pode ter alterado a API.');
