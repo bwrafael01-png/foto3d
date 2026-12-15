@@ -1,5 +1,12 @@
 # Foto 3D — primeira versão
 
+## Letras nítidas em relevo (v2.6)
+
+O editor `texto.html` cria plaquinhas separadas com letras em geometria 3D real usando Three.js (`TextGeometry`). Permite ajustar altura da fonte, profundidade do relevo e espessura da base, visualizar em 3D e baixar STL sem executar IA. Pode importar um GLB do objeto e exportar objeto + plaquinha como peças separadas dentro de um STL. O gerador `direto.html` tenta compartilhar a URL do GLB da última geração via `sessionStorage` desta aba; se não estiver acessível, o usuário pode carregar o arquivo GLB manualmente.
+
+**Limitação:** o editor ainda não grava letras diretamente em superfícies curvas nem realiza união ou subtração booleana. Exportação conjunta é lado a lado na mesa de impressão, não uma única peça fundida. Não garante reparo de malha/manufaturabilidade; confira tudo no fatiador. É uma solução para fabricar texto novo, não para recuperar automaticamente letras perdidas das fotografias.
+
+
 ## Login Hugging Face no Foto 3D (v2.1, experimental)
 
 A página `direto.html` agora inclui **Entrar com Hugging Face**, via OAuth 2 Authorization Code + PKCE e cliente público CIMD em `.well-known/oauth-cimd`. Não exige senha, segredo OAuth nem token de acesso inserido manualmente. Após o login, o token de acesso de curta duração fica apenas em `sessionStorage` no navegador e é enviado ao cliente Gradio para realizar as solicitações autenticadas. Ele não é commitado no GitHub e é descartado ao clicar **Sair da conta** ou fechar a aba.
