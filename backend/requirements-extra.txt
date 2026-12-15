@@ -1,0 +1,6 @@
+# Instale primeiro Hunyuan3D-2 e PyTorch conforme o repositório oficial
+fastapi
+uvicorn
+python-multipart
+pillow
+trimesh
