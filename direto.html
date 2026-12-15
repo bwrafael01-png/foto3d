@@ -1,25 +1,29 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Foto 3D v1.8 | Três geradores automáticos</title>
+<title>Foto 3D v1.9 | Três geradores automáticos</title>
 <style>
 *{box-sizing:border-box}body{font:15px system-ui,Arial,sans-serif;background:#081323;color:#edf5ff;margin:0}main{max-width:1040px;margin:auto;padding:20px}h1{font-size:28px;margin:0}h1 span{color:#64aaff}h2{font-size:19px}.muted{color:#aabed8}header{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:5px 0 25px}a{color:#89c4ff}section{background:#12213a;border:1px solid #30496d;border-radius:16px;padding:20px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.tile{position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;border:2px dashed #425f85;min-height:180px;border-radius:12px;cursor:pointer;overflow:hidden;background:#0b192f;text-align:center}.tile input{display:none}.tile img{max-height:130px;max-width:98%;object-fit:contain}.tile strong{font-size:13px}.button{padding:13px 20px;border-radius:10px;border:0;background:#277bea;color:#fff;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}.button:disabled{opacity:.5;cursor:not-allowed}.button.green{background:#157854}.button.alt{background:#293e5b}.buttonRow{display:flex;flex-wrap:wrap;gap:10px}#status{padding:12px 0;color:#c7dcf5;white-space:pre-wrap;min-height:42px}#status.bad{color:#ffacac}.line{height:1px;background:#344d73;margin:18px 0}.hidden{display:none!important}#result{background:#0c172b;padding:14px;border-radius:11px}input[type=number]{padding:10px;color:white;background:#0a172b;border:1px solid #466084;border-radius:8px;width:105px}small{color:#98abc9}@media(max-width:730px){.grid{grid-template-columns:repeat(2,1fr)}main{padding:12px}.tile{min-height:155px}header{align-items:start;flex-direction:column}}
 </style></head>
-<body><main><header><div><h1>📷 Foto <span>3D</span></h1><p class="muted">Envie suas fotos e baixe o modelo gerado na nuvem. · <b>Atualização v1.8</b></p></div><a href="./">← Voltar ao início</a></header>
+<body><main><header><div><h1>📷 Foto <span>3D</span></h1><p class="muted">Envie suas fotos e baixe o modelo gerado na nuvem. · <b>Atualização v1.9</b></p></div><a href="./">← Voltar ao início</a></header>
 <section><h2>1. Adicione as fotos do objeto</h2><p class="muted">Use a frente como foto principal. Adicione costas e lados para melhorar a reconstrução. Aceita de 1 a 4 vistas.</p><div class="grid" id="photos"></div></section>
 <section><h2>2. Gere seu modelo 3D</h2><p class="muted">Três motores automáticos: Tencent Hunyuan3D-2mv (até quatro fotos) → Stable Fast 3D (foto frontal) → Microsoft TRELLIS.2 (foto frontal). Os três usam Hugging Face: uma cota compartilhada esgotada pode impedir todas as tentativas.</p>
 <p class="buttonRow"><button class="button" id="generate">✨ Gerar modelo agora</button><button class="button alt" id="regenerate" disabled>🔄 Refazer modelo</button></p><p class="muted" id="attempts">Tentativas realizadas: 0</p><div id="status" role="status" aria-live="polite">Pronto para receber suas fotos.</div>
 <details><summary>Se aparecer erro de cota ou de acesso</summary><p class="muted">Entre no Hugging Face e tente o gerador original. Alguns Spaces ZeroGPU não permitem chamadas automáticas anônimas de sites externos ou exigem autenticação.</p><a href="https://huggingface.co/spaces/tencent/Hunyuan3D-2mv" target="_blank" rel="noopener">Abrir gerador original ↗</a></details></section>
 <section><h2>3. Baixe para imprimir</h2><div id="result"><p class="muted" id="resultText">Após a geração e a exportação, os downloads aparecerão aqui.</p>
-<div class="buttonRow"><a class="button green hidden" id="stl" download="foto3d.stl">⬇ Baixar STL</a><a class="button alt hidden" id="glb" download="foto3d.glb">⬇ Baixar GLB</a></div></div>
+<div class="buttonRow"><a class="button green hidden" id="stl" download="foto3d.stl">⬇ Baixar STL</a><a class="button alt hidden" id="glb" download="foto3d.glb">⬇ Baixar GLB / PLY</a></div></div>
 <p><small>STL é o formato principal para impressão. Para salvar como 3MF, importe o STL no PrusaSlicer, Bambu Studio ou outro fatiador e salve o projeto em 3MF. Antes de imprimir, ajuste a escala e verifique a geometria e os suportes.</small></p>
 </section><p class="muted">Alternativa: <a href="./gerador.html">usar o gerador incorporado</a>. Esta integração direta depende da disponibilidade pública da API da Tencent.</p>
 </main>
 <script type="module">
 import {Client, handle_file} from 'https://esm.sh/@gradio/client';
+import * as THREE from 'https://esm.sh/three@0.170.0';
+import {PLYLoader} from 'https://esm.sh/three@0.170.0/examples/jsm/loaders/PLYLoader.js';
+import {STLExporter} from 'https://esm.sh/three@0.170.0/examples/jsm/exporters/STLExporter.js';
 const SPACE='tencent/Hunyuan3D-2mv';
 const RESERVE_SPACE='stabilityai/stable-fast-3d';
 const THIRD_SPACE='microsoft/TRELLIS.2';
-const quotaPattern=/zerogpu|runs limit|quota|gpu quota|exceeded/i;
+const quotaPattern=/zerogpu runs limit|quota exceeded|gpu quota|exceeded your zerogpu|exceeded your gpu/i;
+const durationPattern=/requested GPU duration|duration.*maximum allowed|subscribe to hugging face pro/i;
 
 const views=['Frente','Costas','Lado esquerdo','Lado direito'],photos=[null,null,null,null];
 const root=document.getElementById('photos');
@@ -94,27 +98,26 @@ function modelFileCandidate(v){
 }
 function getUpdateValue(v){return v&&typeof v==='object'&&'value' in v?v.value:v}
 async function tryReserve(primaryError){
-  setStatus('Gerador principal indisponível: '+String(primaryError?.message||primaryError).slice(0,240)+'\nTentando Stable Fast 3D automaticamente usando a foto de frente...');
-  const second=await Client.connect(RESERVE_SPACE);
-  const spec=await second.view_api();
-  const prepare=pickEndpoint(spec,'/requires_bg_remove',['requires_bg_remove'],2);
-  const runApi=pickEndpoint(spec,'/run_button',['run_button'],7);
-  if(!prepare||!runApi)throw Error('O gerador reserva não expõe as funções esperadas por API.');
-  const image=handle_file(photos[0]);
-  const prepared=await second.predict(prepare,[image,0.85]);
-  const prep=getData(prepared);
-  // A preparação retorna: botão, imagem removida, imagem de fundo/estado, prévia, ...
-  if(!prep[2])throw Error('O Stable Fast 3D não retornou o estado da imagem para a reconstrução (fundo não removido).');
-  setStatus('Gerador reserva conectado. Criando modelo a partir da foto de frente...');
-  const state=getUpdateValue(prep[2]);
-  const result=await second.predict(runApi,['Run',image,state,0.85,'None',-1,1024]);
-  const outputs=getData(result);
-  const model=getUpdateValue(outputs[4]);
-  const url=fileUrl(model,'https://stabilityai-stable-fast-3d.hf.space');
-  if(!url)throw Error('O gerador reserva não disponibilizou arquivo GLB. Saída: '+diagnose(model)+'.');
-  showLink('glb',url,'foto3d-reserva.glb');
-  document.getElementById('resultText').textContent='Modelo gerado pelo Stable Fast 3D usando uma foto. Baixe o GLB e converta em STL no fatiador. As outras 3 fotos não foram usadas no modo reserva.';
-  setStatus('✅ Gerador reserva concluiu. Arquivo GLB disponível para download. STL automático do reserva ainda não está implementado.');
+ setStatus('Hunyuan indisponível: '+String(primaryError?.message||primaryError).slice(0,180)+'\nTentando Stable Fast 3D pela foto frontal...');
+ const second=await Client.connect(RESERVE_SPACE);
+ const spec=await second.view_api();
+ const runApi=pickEndpoint(spec,'/run_button',['run_button'],7);
+ if(!runApi)throw Error('A função de geração do Stable Fast 3D não está disponível.');
+ const image=handle_file(photos[0]);
+ // O servidor requer remoção de fundo antes de executar. O primeiro passo
+ // devolve um gr.State processado como a terceira saída.
+ const prepare=await second.predict(runApi,['Remove Background',image,null,0.85,'None',-1,1024]);
+ const state=getUpdateValue(getData(prepare)[2]);
+ if(!state)throw Error('A remoção de fundo não retornou o estado processado.');
+ setStatus('Stable Fast 3D: fundo preparado, reconstruindo o modelo...');
+ const response=await second.predict(runApi,['Run',image,state,0.85,'None',-1,1024]);
+ const output=getData(response);
+ const model=getUpdateValue(output[4]);
+ const url=fileUrl(model,'https://stabilityai-stable-fast-3d.hf.space');
+ if(!url)throw Error('Stable Fast 3D não retornou GLB válido: '+diagnose(model));
+ showLink('glb',url,'foto3d-stablefast.glb');
+ document.getElementById('resultText').textContent='Modelo GLB gerado pelo Stable Fast 3D com uma foto. STL pode ser convertido em seu fatiador.';
+ setStatus('✅ Modelo gerado pelo Stable Fast 3D. GLB disponível.');
 }
 async function tryTrellis(seed){
  setStatus('Geradores anteriores indisponíveis. Tentando Microsoft TRELLIS.2 com a foto de frente...');
@@ -132,6 +135,25 @@ async function tryTrellis(seed){
  showLink('glb',url,'foto3d-trellis.glb');
  document.getElementById('resultText').textContent='Modelo criado pelo TRELLIS.2 usando a foto frontal. Baixe GLB. Conversão STL/3MF deverá ser feita no fatiador.';
  setStatus('✅ Gerador 3 (TRELLIS.2): GLB disponível para download.');
+}
+async function plyToStl(url){
+ const response=await fetch(url);
+ if(!response.ok)throw Error('Não foi possível baixar PLY (HTTP '+response.status+').');
+ const data=await response.arrayBuffer();
+ const geometry=new PLYLoader().parse(data);
+ if(!geometry?.getAttribute('position')||geometry.getAttribute('position').count<3)throw Error('Arquivo PLY não contém faces válidas.');
+ if(!geometry.index)throw Error('Malha PLY sem faces trianguladas, impossível converter diretamente.');
+ const maxVertices=2000000;
+ if(geometry.index.count>maxVertices)throw Error('Malha muito grande para conversão no navegador.');
+ geometry.computeVertexNormals();
+ const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial());
+ const dataStl=new STLExporter().parse(mesh,{binary:true});
+ return new Blob([dataStl],{type:'model/stl'});
+}
+let generatedUrls=[];
+function makeLocalDownload(id,blob,name){
+ const url=URL.createObjectURL(blob);generatedUrls.push(url);
+ showLink(id,url,name);
 }
 async function executeGeneration(){
  if(!photos[0]){setStatus('Envie pelo menos a foto de frente. O modelo usa essa vista como referência principal.',true);return}
@@ -159,26 +181,24 @@ async function executeGeneration(){
     showLink('glb',modelUrl,'foto3d.glb');
     document.getElementById('resultText').textContent='Modelo gerado! Preparando STL...';
   }
-  const exportName=pickEndpoint(api,'/on_export_click',['on_export_click','export'],6);
-  if(!exportName){
-    throw Error('A função de exportação não está pública. Resposta de geração: '+diagnose(modelFile)+'.');
+  // O primeiro resultado do Hunyuan é uma malha PLY válida. Evitar enviar
+  // um caminho PLY como objeto FileData ao exportador: isso produzia
+  // "Unknown format for load: ply" em alguns ambientes do Gradio.
+  const base=fileUrl(modelFile);
+  if(!base)throw Error('A IA não retornou endereço acessível da malha PLY: '+diagnose(modelFile));
+  document.getElementById('resultText').textContent='Modelo PLY gerado. Convertendo em STL no seu navegador...';
+  showLink('glb',base,'foto3d-original.ply');
+  try{
+   const stlBlob=await plyToStl(base);
+   makeLocalDownload('stl',stlBlob,'foto3d.stl');
+   document.getElementById('resultText').textContent='STL convertido no navegador! Baixe o STL ou a malha PLY original.';
+   setStatus('✅ Geração concluída: STL pronto.');
+  }catch(convertError){
+   // Uma falha de CORS na leitura do arquivo NÃO é falha da IA.
+   // Manter PLY disponível sem disparar nova geração em outra GPU.
+   document.getElementById('resultText').textContent='A IA gerou um arquivo PLY, mas a conversão STL no navegador não foi possível. Baixe o PLY original e converta em Blender ou MeshLab.';
+   setStatus('⚠ Modelo gerado, mas a conversão STL falhou: '+String(convertError.message||convertError)+'. O arquivo PLY está disponível.',true);
   }
-  const fileArg=modelFileCandidate(modelFile);
-  if(!fileArg){
-    throw Error('O serviço não forneceu o arquivo de origem. Resultado: '+diagnose(modelFile)+'; saídas recebidas: '+data.length+'. A Tencent pode bloquear o retorno do componente oculto para clientes externos.');
-  }
-  setStatus('Geração finalizada. Solicitando conversão STL...');
-  // Exportação recebe componente gr.File: enviar FileData em vez de caminho string.
-  const exported=await app.predict(exportName,[fileArg,null,'stl',false,false,10000]);
-  const expData=getData(exported);
-  const resultFile=getUpdateValue(expData[1]);
-  const stlUrl=fileUrl(resultFile);
-  if(!stlUrl){
-    throw Error('Exportação STL sem arquivo acessível. Resposta: '+diagnose(resultFile)+'; saídas: '+expData.length+'.');
-  }
-  showLink('stl',stlUrl,'foto3d.stl');
-  document.getElementById('resultText').textContent='Modelo pronto! Use Baixar STL; ou Refazer modelo para uma nova variação.';
-  setStatus('✅ Arquivo STL recebido. Clique em Baixar STL.');
  }catch(error){
   const primaryMsg=String(error?.message||error);
   if(quotaPattern.test(primaryMsg)){
@@ -195,7 +215,7 @@ async function executeGeneration(){
       await tryTrellis(seed);
      }catch(thirdError){
       const thirdMsg=String(thirdError?.message||thirdError);
-      setStatus('Nenhum dos três geradores conseguiu finalizar.\nHunyuan3D: '+primaryMsg+'\nStable Fast 3D: '+backupMsg+'\nTRELLIS.2: '+thirdMsg+(quotaPattern.test(thirdMsg)?'\n⚠ Cota gratuita compartilhada esgotada.':'\nTente o gerador incorporado como alternativa.'),true);
+      setStatus('Nenhum dos três geradores conseguiu finalizar.\nHunyuan3D: '+primaryMsg+'\nStable Fast 3D: '+backupMsg+'\nTRELLIS.2: '+thirdMsg+(durationPattern.test(thirdMsg)?'\n⚠ TRELLIS exige uma duração por execução acima do limite gratuito; isso não indica que sua cota pessoal acabou.':'\nTente o gerador incorporado como alternativa.'),true);
      }
     }
    }
