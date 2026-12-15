@@ -1,5 +1,14 @@
 # Foto 3D — primeira versão
 
+## Integração direta experimental (dezembro de 2026)
+
+A página `direto.html` utiliza `@gradio/client` para tentar chamar o Space público `tencent/Hunyuan3D-2mv`, enviar fotos frente/costas/esquerda/direita, receber o GLB e solicitar a conversão STL pelo próprio Gradio. Ela está ligada à página inicial.
+
+**Esta integração não foi testada em sessão real:** o endpoint público, o formato das respostas e a disponibilidade de ZeroGPU podem mudar. Pode exigir login/cota, e o navegador pode bloquear downloads externos. Na falha, use `gerador.html` (Space incorporado) ou o gerador original. O projeto **não** inclui credenciais ou uma GPU privada.
+
+O serviço atualmente exporta STL; para 3MF use o fatiador, já que a exportação automática 3MF ainda não está implementada nesta página.
+
+
 Projeto para enviar de 1 a 4 fotografias e preparar modelos de impressão 3D.
 
 ## O que já funciona
