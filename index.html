@@ -8,17 +8,18 @@
 <svg width="124" height="116" viewBox="0 0 124 116"><path fill="#dceaff" d="M4 86L62 55 120 86 62 116Z"/><path fill="#1458de" d="M19 28L62 50V101L19 78Z"/><path fill="#083797" d="M62 50L105 28V78L62 101Z"/><path fill="#579aff" d="M19 28L62 6 105 28 62 50Z"/><ellipse cx="62" cy="28" rx="19" ry="10" fill="#092f81"/><ellipse cx="40" cy="63" rx="10" ry="13" fill="#a5f5e6" transform="rotate(-23 40 63)"/></svg>
 <h1>O que vamos criar?</h1><p>Desenhe uma peça ou transforme uma foto em modelo 3D.</p>
 <button class="choice blue" onclick="go('free')">Grátis</button><button class="choice" onclick="go('paid')">Usar créditos</button></section>
-<section id="free" hidden><h1>Criar grátis</h1><p>O editor funciona sem internet, GPU ou créditos.</p><button class="choice blue" onclick="go('edit')">Desenhar e baixar STL</button><button class="choice" onclick="q('sites').hidden=!q('sites').hidden">Gerar por foto em outro site</button><div id="sites" hidden><p>Confira a cota gratuita e as regras de exportação antes de gerar. Os sites abrem em outra aba.</p><div class="row"><a target="_blank" rel="noopener" href="https://studio.tripo3d.ai/">Tripo Studio ↗</a><a target="_blank" rel="noopener" href="https://3d.hunyuanglobal.com/">Tencent ↗</a></div></div><a id="classic" class="choice" href="./classico.html">Mais ferramentas e Chibi</a></section>
+<section id="free" hidden><h1>Criar grátis</h1><p>O editor funciona sem internet, GPU ou créditos.</p><button class="choice blue" onclick="go('edit')">Desenhar e baixar STL</button><button class="choice" style="color:#155eea;border-color:#155eea" onclick="openBank()">Banco de desenhos</button><button class="choice" onclick="q('sites').hidden=!q('sites').hidden">Gerar por foto em outro site</button><div id="sites" hidden><p>Confira a cota gratuita e as regras de exportação antes de gerar. Os sites abrem em outra aba.</p><div class="row"><a target="_blank" rel="noopener" href="https://studio.tripo3d.ai/">Tripo Studio ↗</a><a target="_blank" rel="noopener" href="https://3d.hunyuanglobal.com/">Tencent ↗</a></div></div><a id="classic" class="choice" href="./classico.html">Mais ferramentas e Chibi</a></section>
 <section id="paid" hidden><h1>Usar créditos</h1><p>Foto para GLB com Tripo ou Tencent. As APIs podem cobrar.</p><p id="how">As APIs funcionam no computador com o servidor local. Para simular, baixe e extraia o projeto e abra testar.bat na pasta oficina-local.</p><p><a href="https://github.com/bwrafael01-png/foto3d/archive/refs/heads/main.zip">Baixar projeto</a></p><a id="api" hidden class="choice blue" href="/api.html">Escolher foto</a></section>
 <section id="edit" hidden>
 <div class="row"><b id="info">Desenho • 120 × 80 mm</b><button id="undo">Desfazer</button><button id="view">Ver em 3D</button></div>
 <hr><div class="row" id="tools"><button>↖ Mover</button><button>□ Quadrado</button><button>○ Círculo</button><button>╱ Reta</button></div>
-<details id="gallery" open><summary>Desenhos prontos</summary><p>Toque em um desenho para adicionar. Arraste para posicionar e sobreponha as formas para unir.</p><div id="cards"></div></details>
-<details id="mine" style="margin-top:16px"><summary style="color:#155eea;font-weight:700">Meus desenhos · <span id="total">0</span></summary>
+<details id="mine" style="margin:16px 0;padding:14px;background:#edf5ff;border-radius:12px"><summary style="color:#155eea;font-weight:700">Banco de desenhos · Meus desenhos · <span id="total">0</span></summary>
 <p>Escolha um ou vários PNG, JPG ou WebP. Use desenhos escuros em fundo claro ou PNG transparente. Para ajustar antes de salvar, use Contorno da foto.</p>
-<label class="row">Importar desenhos <input style="width:100%" id="batch" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+<label class="row">Adicionar imagens ao banco <input style="width:100%" id="batch" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
 <small>Salvos neste navegador. Limpar dados do site pode apagar a coleção. Guarde os originais.</small>
 <p role="status" id="feedback"></p><div id="collection" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px"></div></details>
+<details id="gallery" open><summary>Desenhos prontos</summary><p>Toque em um desenho para adicionar. Arraste para posicionar e sobreponha as formas para unir.</p><div id="cards"></div></details>
+
 <details id="photoBox" style="margin-top:14px"><summary style="font-weight:650;color:#155eea">＋ Contorno da foto</summary>
 <p>Escolha uma foto com fundo liso. A imagem fica no aparelho. No esboço, linhas soltas podem formar peças separadas.</p>
 <input style="width:100%" type="file" id="photo" accept="image/jpeg,image/png,image/webp">
@@ -265,5 +266,12 @@ q('save').onclick=()=>{
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'model/stl'}));a.download='Foto3D.stl';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);q('notice').textContent=msg
  }catch(e){q('notice').textContent=e.message}
 };draw()
+function openBank(){
+ preview=false;go('edit');draw();
+ q('gallery').open=q('photoBox').open=false;
+ q('mine').open=true;
+ q('mine').scrollIntoView({block:'start'})
+}
+if(new URLSearchParams(location.search).get('banco')==='1')openBank();
 if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script></html>
