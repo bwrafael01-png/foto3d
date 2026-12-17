@@ -1,4 +1,4 @@
-const CACHE='foto3d-static-v12';
+const CACHE='foto3d-static-v13';
 const SHELL=['./','./index.html','./classico.html','./direto.html','./gerador.html','./texto.html','./chibi.html','./tripo.html','./offline.html','./manifest.webmanifest','./icon.svg','./icon-maskable.svg'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(async cache=>{await Promise.allSettled(SHELL.map(url=>cache.add(url)))}));self.skipWaiting()});
 self.addEventListener('activate',event=>{event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('foto3d-static-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})())});

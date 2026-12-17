@@ -1,6 +1,7 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><title>Foto 3D • Oficina</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:960px;padding:20px;background:#f3f6fa;color:#15263b;font:16px system-ui}header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;font-weight:800}b{color:#1465e1}button,a,input,select{font:inherit;border:1px solid #d6deeb;background:white;color:#163251;padding:12px;border-radius:13px;text-decoration:none;cursor:pointer;font-weight:600}button:hover,a:hover{border-color:#1769ed}button:disabled{opacity:.45}button.on,.blue{background:#155eea;color:white;border-color:#155eea}section{background:white;border:1px solid #dfe6f0;border-radius:24px;padding:clamp(14px,3vw,30px);margin-top:22px}#home,#free,#paid{max-width:600px;margin:8vh auto;text-align:center;padding:38px 20px}h1{font-size:clamp(26px,5vw,38px);letter-spacing:-1.4px;margin:15px 0 5px}p,small{color:#546981;line-height:1.55}section>.choice{display:block;width:100%;margin-top:13px;padding:17px;font-size:18px}canvas{width:100%;display:block;touch-action:none;background:#f4f8ff;border-radius:16px;margin:14px auto;cursor:crosshair}input{width:85px;padding:8px}#info{margin-right:auto}#props{margin-top:12px}label{font-size:14px}hr{border:0;border-top:1px solid #dbe4ee;margin:18px 0}#notice{color:#93420b}summary{cursor:pointer} [hidden]{display:none!important}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(83px,1fr));gap:7px}#cards button{padding:8px 2px;font-size:13px;background:#f5f9ff}#cards svg{display:block;margin:0 auto 6px;fill:#155eea}#gallery{margin-top:16px}#gallery summary{font-weight:700;color:#155eea}
 </style>
 <header><span>◈ Foto <b>3D</b></span><button id="back" hidden onclick="go('home')">← Início</button></header>
 <section id="home">
@@ -12,6 +13,12 @@
 <section id="edit" hidden>
 <div class="row"><b id="info">Desenho • 120 × 80 mm</b><button id="undo">Desfazer</button><button id="view">Ver em 3D</button></div>
 <hr><div class="row" id="tools"><button>↖ Mover</button><button>□ Quadrado</button><button>○ Círculo</button><button>╱ Reta</button></div>
+<details id="gallery" open><summary>Desenhos prontos</summary><p>Toque em um desenho para adicionar. Arraste para posicionar e sobreponha as formas para unir.</p><div id="cards"></div></details>
+<details id="mine" style="margin-top:16px"><summary style="color:#155eea;font-weight:700">Meus desenhos · <span id="total">0</span></summary>
+<p>Escolha um ou vários PNG, JPG ou WebP. Use desenhos escuros em fundo claro ou PNG transparente. Para ajustar antes de salvar, use Contorno da foto.</p>
+<label class="row">Importar desenhos <input style="width:100%" id="batch" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+<small>Salvos neste navegador. Limpar dados do site pode apagar a coleção. Guarde os originais.</small>
+<p role="status" id="feedback"></p><div id="collection" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px"></div></details>
 <details id="photoBox" style="margin-top:14px"><summary style="font-weight:650;color:#155eea">＋ Contorno da foto</summary>
 <p>Escolha uma foto com fundo liso. A imagem fica no aparelho. No esboço, linhas soltas podem formar peças separadas.</p>
 <input style="width:100%" type="file" id="photo" accept="image/jpeg,image/png,image/webp">
@@ -19,10 +26,10 @@
 <label>Contraste <input type="range" id="contrast" min="1" max="254" value="125" style="width:140px"></label>
 <label id="widthLabel">Traço <select id="thick"><option value="1">Fino</option><option value="3" selected>Médio</option><option value="6">Grosso</option></select></label>
 <label id="flipLabel"><input style="width:auto" type="checkbox" id="flip"> Fundo escuro</label></div>
-<canvas id="sample" style="max-width:440px"></canvas><button id="apply" class="blue">Adicionar ao desenho</button></div><p id="msgPhoto" role="status"></p></details>
+<canvas id="sample" style="max-width:440px"></canvas><button id="apply" class="blue">Adicionar ao desenho</button> <button id="keep">Salvar em Meus desenhos</button></div><p id="msgPhoto" role="status"></p></details>
 <canvas width="1200" height="800" id="board"></canvas>
 <small id="tip"></small>
-<div class="row" id="props" hidden><label id="dim">Lado</label><input id="size" type="number" min="1" max="120" step=".5"><label><input style="width:auto" type="checkbox" id="cut"> Fazer furo</label><button id="del">Excluir</button></div>
+<div class="row" id="props" hidden><label id="dim">Lado</label><input id="size" type="number" min="1" max="120" step=".5"><label><input style="width:auto" type="checkbox" id="cut"> Fazer furo</label><button id="rotate">Girar 15°</button><button id="copy">Duplicar</button><button id="del">Excluir</button></div>
 <hr><div class="row"><label>Altura em mm <input id="height" type="number" value="4" min=".5" max="40" step=".5"></label><button class="blue" id="save">Baixar STL ↓</button><button id="example">Exemplo</button><button id="clear">Limpar</button></div><p role="status" id="notice"></p>
 <details><summary>Como usar</summary><p>Toque para inserir um quadrado ou círculo, ou arraste para definir o tamanho a partir do centro. Para retas, arraste de uma ponta à outra. Mover seleciona e desloca a forma. Sobreponha peças para uni-las. Furos atravessam todas as camadas. A borda da mesa recorta o desenho. A grade tem passo de 5 mm. A prévia é ilustrativa e o STL usa resolução de 0,25 mm.</p></details></section>
 <script>
@@ -32,7 +39,16 @@ if(location.origin==='http://127.0.0.1:8765'){q('classic').hidden=true;q('api').
 let shapes=[],sel=-1,tool=1,history3=[],drag=null,preview=false;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)),H=()=>clamp(+q('height').value||4,.5,40);
 function remember(){history3.push(JSON.stringify(shapes));if(history3.length>50)history3.shift()}
-function path(s){let p=new Path2D(),r=s.d/2;if(s.t===4)p.rect(s.x-r,s.y-r*s.ratio,s.d,s.d*s.ratio);if(s.t===1)p.rect(s.x-r,s.y-r,s.d,s.d);if(s.t===2)p.arc(s.x,s.y,r,0,Math.PI*2);if(s.t===3){p.moveTo(s.x,s.y);p.lineTo(s.u,s.v)}return p}
+const designs={"Coração":"M50 94C36 80 1 57 1 31C1 5 32 -4 50 19C68 -4 99 5 99 31C99 57 64 80 50 94Z","Estrela":"M50 1L64 34 99 37 72 60 81 96 50 77 19 96 28 60 1 37 36 34Z","Lua":"M76 7A46 46 0 1 0 94 72A40 40 0 0 1 76 7Z","Nuvem":"M21 80A20 20 0 0 1 20 40A29 29 0 0 1 76 39A21 21 0 0 1 79 80Z","Raio":"M47 2H83L58 39H89L24 99L40 57H12Z","Coroa":"M12 83L1 22 30 46 50 7 70 46 99 22 88 83Z","Casa":"M1 46L50 3 70 21V10H83V32L99 46 91 55 85 50V95H60V64H40V95H15V50L9 55Z","Carro":"M2 72V52Q2 45 12 43L22 41 36 22H65L81 42 94 46Q99 48 99 56V72H89A12 12 0 0 1 65 72H36A12 12 0 0 1 12 72Z","Gato":"M10 10L32 25Q50 19 68 25L90 10 92 58C92 108 8 108 8 58Z","Peixe":"M2 50Q33 3 77 40L98 22V78L77 60Q33 97 2 50Z","Pinheiro":"M50 1L79 36H67L90 60H75L99 84H59V99H41V84H1L25 60H10L33 36H21Z","Folha":"M6 91L21 75Q-1 15 96 4Q94 96 31 83L15 99Z","Triângulo":"M50 4L99 93H1Z","Hexágono":"M25 7H75L100 50 75 93H25L0 50Z","Losango":"M50 0L96 50 50 100 4 50Z","Seta":"M0 35H55V8L100 50 55 92V65H0Z","Cruz":"M33 0H67V33H100V67H67V100H33V67H0V33H33Z","Placa":"M20 17H80Q100 17 100 37V63Q100 83 80 83H20Q0 83 0 63V37Q0 17 20 17Z"};
+for(const [name,d] of Object.entries(designs)){
+ const btn=document.createElement('button');
+ btn.innerHTML='<svg aria-hidden="true" width="40" height="40" viewBox="-3 -3 106 106"><path d="'+d+'"/></svg>'+name;
+ btn.onclick=()=>{remember();sel=shapes.push({t:5,name,x:60+shapes.length%4*5,y:40,d:32,angle:0})-1;tool=0;q('gallery').open=false;update();c.scrollIntoView({block:'center'})};
+ q('cards').append(btn)
+}
+q('rotate').onclick=()=>{remember();let s=shapes[sel];s.angle=(s.angle+15)%360;update()};
+q('copy').onclick=()=>{remember();let s={...shapes[sel]},dx=s.x>90?-10:10;s.x+=dx;if(s.t===3)s.u+=dx;sel=shapes.push(s)-1;tool=0;update()};
+function path(s){let p=new Path2D(),r=s.d/2;if(s.t===5)p.addPath(new Path2D(designs[s.name]),new DOMMatrix().translate(s.x,s.y).rotate(s.angle).scale(s.d/100).translate(-50,-50));if(s.t===4)p.rect(s.x-r,s.y-r*s.ratio,s.d,s.d*s.ratio);if(s.t===1)p.rect(s.x-r,s.y-r,s.d,s.d);if(s.t===2)p.arc(s.x,s.y,r,0,Math.PI*2);if(s.t===3){p.moveTo(s.x,s.y);p.lineTo(s.u,s.v)}return p}
 function layer(g,s,color){if(s.t===4){g.drawImage(images[s.key],s.x-s.d/2,s.y-s.d*s.ratio/2,s.d,s.d*s.ratio);return}g.fillStyle=g.strokeStyle=color;g.lineCap='round';g.lineWidth=s.d;if(s.t===3)g.stroke(path(s));else g.fill(path(s))}
 function mask(){
  let m=document.createElement('canvas');m.width=480;m.height=320;let g=m.getContext('2d');g.scale(4,4);
@@ -51,9 +67,9 @@ function draw(){
  shapes.forEach((s,i)=>{if(i!==sel&&!s.cut)return;ctx.strokeStyle=s.cut?'#e04c25':'#072959';ctx.lineWidth=.35;ctx.setLineDash([1,.5]);ctx.stroke(path(s));ctx.setLineDash([])})
  }
  buttons.forEach((b,i)=>b.className=i===tool?'on':'');
- q('view').textContent=preview?'Voltar ao desenho':'Ver em 3D';q('tools').hidden=q('photoBox').hidden=preview;
+ q('view').textContent=preview?'Voltar ao desenho':'Ver em 3D';q('tools').hidden=q('gallery').hidden=q('mine').hidden=q('photoBox').hidden=preview;
  q('tip').textContent=preview?'Prévia da peça em relevo. Altere a altura abaixo.':['Toque em uma forma para editar ou arraste para mover.','Toque para inserir ou arraste para ajustar o quadrado.','Toque para inserir ou arraste para ajustar o círculo.','Arraste entre dois pontos para desenhar uma reta.'][tool];
- let s=shapes[sel];q('props').hidden=!s||preview;if(s){q('size').value=s.d;q('dim').textContent=['','Lado','Diâmetro','Largura','Largura'][s.t]+' (mm)';q('cut').checked=!!s.cut}
+ let s=shapes[sel];q('props').hidden=!s||preview;if(s){q('rotate').hidden=s.t!==5;q('size').value=s.d;q('dim').textContent=['','Lado','Diâmetro','Largura','Largura','Tamanho'][s.t]+' (mm)';q('cut').checked=!!s.cut}
  q('undo').disabled=!history3.length;q('save').disabled=!shapes.length
 }
 function update(){q('notice').textContent='';draw()}
@@ -107,7 +123,7 @@ function refresh(){
  q('flipLabel').hidden=mode==='edge';q('widthLabel').hidden=mode==='solid';
  let bits=trace(gray,w,h,mode,+q('contrast').value,q('flip').checked,+q('thick').value);
  let im=sc.createImageData(w,h);for(let i=0;i<bits.length;i++)if(bits[i])im.data.set([21,108,234,255],4*i);
- sc.putImageData(im,0,0);q('apply').disabled=!bits.includes(1);
+ sc.putImageData(im,0,0);q('keep').disabled=q('apply').disabled=!bits.includes(1);
  q('msgPhoto').textContent=q('apply').disabled?'Nenhum traço encontrado. Ajuste o contraste ou troque o modo.':'O azul será transformado em material.'
 }
 for(let id of ['contrast','method','flip','thick'])q(id).oninput=refresh;
@@ -129,6 +145,83 @@ q('apply').onclick=()=>{
  remember();sel=shapes.push({x:60,y:40,t:4,d:w/4,ratio:h/w,key:images.push(m)-1})-1;
  tool=0;q('photoBox').open=false;update();c.scrollIntoView({block:'center'})
 };
+function libraryDB(){
+ return new Promise((resolve,reject)=>{
+ const req=indexedDB.open('foto3d-desenhos',1);
+ req.onupgradeneeded=()=>req.result.createObjectStore('art',{keyPath:'id',autoIncrement:true});
+ req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)
+ })
+}
+let db;
+async function queryArt(action,arg){
+ db ||= await libraryDB();
+ return new Promise((resolve,reject)=>{
+ const tx=db.transaction('art',action==='getAll'?'readonly':'readwrite'),store=tx.objectStore('art');
+ const req=action==='getAll'?store.getAll():store[action](arg);
+ tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error)
+ })
+}
+function say(message){q('feedback').textContent=message}
+async function listArt(){
+ const items=await queryArt('getAll'),box=q('collection');box.replaceChildren();q('total').textContent=items.length;
+ for(const item of items.reverse()){
+ const tile=document.createElement('div'),use=document.createElement('button'),im=new Image(),remove=document.createElement('button');
+ im.src=item.png;im.alt='';im.style='width:100%;height:70px;object-fit:contain;display:block;margin-bottom:6px';
+ use.style='width:100%;overflow-wrap:anywhere;font-size:14px';use.append(im,item.name);
+ use.onclick=async()=>{
+ try{await im.decode();const ratio=im.naturalHeight/im.naturalWidth;
+ remember();sel=shapes.push({x:60,y:40,t:4,d:Math.min(60,50/ratio),ratio,key:images.push(im)-1})-1;
+ tool=0;q('mine').open=q('gallery').open=false;update();c.scrollIntoView({block:'center'})
+ }catch{say('Não foi possível abrir o desenho.')}
+ };
+ remove.textContent='Excluir';remove.style='font-size:12px;padding:6px;margin-top:4px';
+ remove.onclick=async()=>{if(confirm('Excluir “'+item.name+'” desta coleção?'))try{await queryArt('delete',item.id);await listArt();say('Desenho excluído.')}catch{say('Não foi possível excluir.')}};
+ tile.append(use,remove);box.append(tile)
+ }
+}
+async function saveArt(canvas,name){
+ await queryArt('add',{name:name.slice(0,65),png:canvas.toDataURL('image/png')})
+}
+q('keep').onclick=async()=>{
+ const name=prompt('Nome do desenho','Meu desenho');if(!name?.trim())return;
+ try{await saveArt(sample,name.trim());await listArt();q('mine').open=true;q('msgPhoto').textContent='Salvo em Meus desenhos.';say('Toque na miniatura para adicionar.')}
+ catch{q('msgPhoto').textContent='Não foi possível salvar. Confira o espaço e as permissões do navegador.'}
+};
+function cleanArt(p){
+ let transparent=false,dark=0,opaque=0;
+ for(let i=0;i<p.length;i+=4){
+ if(p[i+3]<128){transparent=true;continue}
+ opaque++;if(p[i]*.299+p[i+1]*.587+p[i+2]*.114<155)dark++
+ }
+ let count=0;
+ for(let i=0;i<p.length;i+=4){
+ const ink=p[i+3]>=128&&(transparent||((p[i]*.299+p[i+1]*.587+p[i+2]*.114<155)===(dark<=opaque/2)));
+ p[i]=21;p[i+1]=108;p[i+2]=234;p[i+3]=ink?255:0;if(ink)count++
+ }
+ return count
+}
+q('batch').onchange=async e=>{
+ const input=e.target,files=[...input.files];input.disabled=true;
+ let ok=0;
+ for(const file of files){
+ let img;
+ try{
+ say('Importando '+file.name+'…');
+ if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>20000000)continue;
+ img=await createImageBitmap(file);
+ const scale=Math.min(480/img.width,320/img.height),m=document.createElement('canvas');
+ m.width=Math.max(1,Math.round(img.width*scale));m.height=Math.max(1,Math.round(img.height*scale));
+ const g=m.getContext('2d');g.drawImage(img,0,0,m.width,m.height);
+ const im=g.getImageData(0,0,m.width,m.height);
+ if(!cleanArt(im.data))continue;
+ g.putImageData(im,0,0);await saveArt(m,file.name);ok++
+ }catch{}finally{img?.close()}
+ }
+ input.value='';input.disabled=false;
+ try{await listArt();say(ok+' de '+files.length+' salvos. '+(ok<files.length?'Confira formato, contraste, espaço e limite de 20 MB por imagem.':'Toque na miniatura para adicionar.'))}
+ catch{say('Armazenamento local indisponível. Confira as permissões do navegador.')}
+};
+listArt().catch(()=>say('Este navegador bloqueou o banco local.'));
 function stl(data,h){
  const W=482,A=new Uint8Array(W*322);
  let minx=500,miny=400,maxx=0,maxy=0;
@@ -136,7 +229,7 @@ function stl(data,h){
  A[y*W+x]=1;minx=Math.min(minx,x);miny=Math.min(miny,y);maxx=Math.max(maxx,x);maxy=Math.max(maxy,y)}
  if(!maxx)throw Error('Adicione uma forma sólida dentro da mesa.');
  // Evita arestas não manifold em pixels que se tocam apenas na diagonal.
- if(shapes.some(s=>s.t===4)){
+ if(shapes.some(s=>s.t>=4)){
  let changed;
  do{changed=false;for(let y=miny;y<maxy;y++)for(let x=minx;x<maxx;x++){
  const k=y*W+x;
