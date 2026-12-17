@@ -1,5 +1,15 @@
 # Foto 3D — primeira versão
 
+## Tripo Studio gratuito (dezembro de 2026)
+
+A página [tripo.html](./tripo.html) oferece um fluxo **sem ZeroGPU**: abrir o Tripo Studio oficial, gerar o objeto usando os créditos mensais próprios, exportar H2.5 como GLB/STL, importar o arquivo no navegador, visualizar com controles 3D e baixar STL (conversão local GLB→STL com Three.js). O app não envia o arquivo importado para servidores e não precisa de chave da API Tripo. A geração ocorre **no Tripo Studio**, não dentro do Foto 3D; o usuário precisa fazer o upload lá e trazer o arquivo para a página.
+
+Conforme documentação oficial consultada em dezembro/2026: Free inclui **200 créditos/mês**, H2.5 custa **15 créditos por geração**, e **exportação gratuita só para H2.5**. Image Generation não tem cota gratuita; H3.5 Preview pode gerar mas exportar requer assinatura. Multi-view para 3D pode requerer plano Pro. Os limites estão sujeitos a mudança e alguns usos possuem condições de atribuição/direitos. Créditos do Studio **não** são créditos da API Tripo.
+
+- [Créditos e preços](https://www.tripo3d.ai/product-doc/studio/getting-started/pricing-credits)
+- [Guia Image to 3D e exportação](https://www.tripo3d.ai/product-doc/studio/model-generation/image-to-3d)
+
+
 ## Letras nítidas em relevo (v2.6)
 
 O editor `texto.html` cria plaquinhas separadas com letras em geometria 3D real usando Three.js (`TextGeometry`). Permite ajustar altura da fonte, profundidade do relevo e espessura da base, visualizar em 3D e baixar STL sem executar IA. Pode importar um GLB do objeto e exportar objeto + plaquinha como peças separadas dentro de um STL. O gerador `direto.html` tenta compartilhar a URL do GLB da última geração via `sessionStorage` desta aba; se não estiver acessível, o usuário pode carregar o arquivo GLB manualmente.
