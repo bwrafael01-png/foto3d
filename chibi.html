@@ -1,0 +1,105 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12213a"><meta name="description" content="Transforme uma foto em personagem Chibi e use a imagem no gerador de modelos 3D."><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><title>Foto 3D · Modo Chibi</title><style>
+*{box-sizing:border-box}body{font:15px system-ui,-apple-system,Arial,sans-serif;background:#081323;color:#edf5ff;margin:0}main{max-width:950px;padding:17px;margin:auto}header{display:flex;justify-content:space-between;gap:15px;align-items:center;flex-wrap:wrap}h1{font-size:28px;margin:18px 0 5px}h2{font-size:20px}a{color:#98caff}.muted{color:#b2c4de}section{background:#12213a;border:1px solid #30496d;border-radius:15px;margin:15px 0;padding:18px}.button,button{background:#277bea;color:white;border:none;padding:13px 17px;border-radius:10px;cursor:pointer;font:700 15px system-ui;text-decoration:none;display:inline-block}.button.secondary,button.secondary{background:#2c425f}.button.green,button.green{background:#147a56}button:disabled{opacity:.5;cursor:not-allowed}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.photo{min-height:280px;border:2px dashed #416286;background:#0a182c;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;gap:12px;padding:12px}.photo img{max-width:100%;max-height:310px;object-fit:contain}.photo span{font-size:34px}input[type=file]{max-width:100%}select{width:100%;padding:12px;border-radius:9px;background:#0c1c32;color:#fff;border:1px solid #547198}label{display:block;margin-top:12px;font-weight:600}.hidden{display:none!important}#status{white-space:pre-wrap;line-height:1.6;margin-top:14px;min-height:36px;color:#b4d9ff}#status.bad{color:#ffb9b9}small{color:#b1c3dc}@media(max-width:650px){.grid{grid-template-columns:1fr}.photo{min-height:190px}header{align-items:flex-start}main{padding:12px}}
+</style></head><body><main>
+<header><div><h1>🧸 Foto 3D · Modo Chibi</h1><p class="muted">Da sua fotografia para um personagem estilizado, pronto para entrar no gerador 3D.</p></div><a href="./direto.html">← Voltar ao Foto 3D</a></header>
+<section><h2>1. Envie uma fotografia</h2><p class="muted">Prefira foto de corpo inteiro, nítida, com fundo simples. Foto apenas do rosto pode produzir um Chibi sem corpo completo.</p>
+<div class="grid"><div><label for="photoFile">Foto original</label><div class="photo" id="originalPreview"><span>📷</span>Selecione uma foto</div><input id="photoFile" type="file" accept="image/jpeg,image/png,image/webp" style="margin-top:10px"></div><div><label>Imagem Chibi gerada</label><div class="photo" id="chibiPreview"><span>🧸</span>Seu personagem aparecerá aqui</div></div></div>
+<label for="style">Estilo do personagem</label><select id="style"><option value="toy">Chibi 3D — miniatura colecionável</option><option value="anime">Chibi anime — olhos grandes e cores vivas</option><option value="cute">Chibi fofo — cabeça grande e corpo pequeno</option></select>
+<p><small>A imagem original será enviada a um serviço externo de IA do Hugging Face quando você clicar em Gerar Chibi. O processo pode usar cota gratuita e depender da disponibilidade do servidor.</small></p>
+<div class="actions"><button id="generate">✨ Gerar Chibi com IA</button><a class="button secondary" href="https://huggingface.co/spaces/akhaliq/Qwen-Image-Edit-2509" target="_blank" rel="noopener">Abrir IA original</a></div><div id="status" role="status" aria-live="polite">Envie uma fotografia para começar.</div></section>
+<section><h2>2. Usar seu Chibi no Foto 3D</h2><p class="muted">Após criar o Chibi, envie a imagem para o gerador 3D. Ele reconstruirá o volume a partir da ilustração; o modelo final pode diferir da imagem.</p>
+<div class="actions"><button class="green" id="sendTo3D" disabled>🧊 Transformar Chibi em modelo 3D</button><button id="downloadChibi" class="secondary" disabled>⬇ Baixar Chibi PNG</button></div>
+<p class="muted">Já tem uma imagem Chibi? Carregue-a abaixo para continuar sem gastar uma nova geração de imagem.</p>
+<label for="chibiFile">Carregar imagem Chibi pronta</label><input type="file" id="chibiFile" accept="image/jpeg,image/png,image/webp">
+<p><small>Uma imagem Chibi 2D não é um STL. O próximo passo utiliza o gerador de modelos 3D do Foto 3D e consome a cota correspondente.</small></p></section>
+</main>
+<script type="module">
+import {Client,handle_file} from 'https://esm.sh/@gradio/client';
+const SPACE='akhaliq/Qwen-Image-Edit-2509',HOST='https://akhaliq-qwen-image-edit-2509.hf.space';
+const el=id=>document.getElementById(id);let source=null,chibi=null,sourceObject=null,chibiObject=null,busy=false;
+const setStatus=(msg,bad=false)=>{el('status').textContent=msg;el('status').classList.toggle('bad',bad)};
+function preview(file,id){
+ const area=el(id);area.replaceChildren();
+ const img=document.createElement('img');img.alt=id==='chibiPreview'?'Prévia da imagem Chibi':'Foto enviada';
+ const object=URL.createObjectURL(file);img.src=object;area.append(img);
+ if(id==='originalPreview'){if(sourceObject)URL.revokeObjectURL(sourceObject);sourceObject=object}
+ else{if(chibiObject)URL.revokeObjectURL(chibiObject);chibiObject=object}
+}
+function setChibi(file){chibi=file;preview(file,'chibiPreview');el('sendTo3D').disabled=false;el('downloadChibi').disabled=false}
+function readAuth(){
+ try{const auth=JSON.parse(sessionStorage.getItem('foto3d.hf.session')||'null');return auth&&auth.expires>Date.now()?auth.token:null}catch{return null}
+}
+function unwrap(value,depth=0){
+ if(depth>7||value==null)return null;
+ if(typeof value==='string')return value;
+ if(Array.isArray(value)){for(const v of value){const u=unwrap(v,depth+1);if(u)return u}return null}
+ if(typeof value==='object'){for(const key of ['url','value','data','path','file','name']){if(value[key]!=null){const u=unwrap(value[key],depth+1);if(u)return u}}}
+ return null
+}
+function imageUrl(value){
+ const v=unwrap(value);if(!v)return null;
+ if(/^https:\/\//i.test(v))return v;
+ if(v.startsWith('/gradio_api/file='))return HOST+v;
+ if(v.startsWith('/file='))return HOST+v;
+ if(v.startsWith('/'))return HOST+'/gradio_api/file='+encodeURIComponent(v);
+ return null
+}
+function prompt(){
+ const core='Transform the person from the reference photo into ONE full-body adorable 3D chibi collectible character, single person, large round head, small complete body, standing, clean detailed sculpted forms, well-defined facial features, preserve identity, hairstyle, outfit and clothing colors. Centered character, isolated on plain neutral white background. No text, no labels, no extra people, no cropped legs, no objects blocking the body.';
+ const style=el('style').value;
+ return core+(style==='anime'?' Expressive anime-style eyes, clean stylized anime colors.':style==='cute'?' Extra cute toy proportions, plush-like round shapes.':' Premium resin toy figurine aesthetic, smooth detailed sculpt, soft studio lighting.');
+}
+async function generate(){
+ if(busy)return;
+ if(!source){setStatus('Escolha primeiro uma foto original.',true);return}
+ if(source.size>10*1024*1024){setStatus('A foto deve ter até 10 MB.',true);return}
+ const token=readAuth();
+ if(!token){setStatus('Conecte sua conta Hugging Face na página principal Foto 3D antes de gerar. Depois volte aqui. A geração depende da cota da sua conta.',true);return}
+ busy=true;el('generate').disabled=true;
+ try{
+  setStatus('Conectando à IA de imagens no Hugging Face...');
+  const client=await Client.connect(SPACE,{token});
+  const api=await client.view_api(),endpoints=api?.named_endpoints||{};
+  const endpoint=Object.keys(endpoints).find(k=>/edit_images|predict|generate/i.test(k)&&endpoints[k]?.parameters?.length===8);
+  if(!endpoint)throw Error('O serviço mudou a API ou está indisponível. A transformação automática Chibi não pôde ser iniciada.');
+  setStatus('Gerando personagem Chibi. A GPU gratuita pode colocar a solicitação em fila...');
+  // Esse Space exige DUAS referências de imagem. Utilizamos a mesma foto nos dois campos.
+  const file=handle_file(source);
+  const response=await client.predict(endpoint,[file,file,prompt(),Math.floor(Math.random()*1000000),1.0,'blurry, distorted face, watermark, unreadable text, duplicate person',8,1.0]);
+  const url=imageUrl(response?.data?.[0]||response?.data||response);
+  if(!url)throw Error('A IA respondeu sem disponibilizar uma imagem para download.');
+  const download=await fetch(url);
+  if(!download.ok)throw Error('Não foi possível recuperar a imagem gerada (HTTP '+download.status+').');
+  const blob=await download.blob();
+  if(!blob.type.startsWith('image/'))throw Error('O serviço retornou um arquivo que não é imagem.');
+  const type=blob.type==='image/png'?'image/png':'image/jpeg';
+  setChibi(new File([blob],type==='image/png'?'foto3d-chibi.png':'foto3d-chibi.jpg',{type}));
+  setStatus('✅ Chibi gerado! Confira a imagem e clique em Transformar Chibi em modelo 3D.');
+ }catch(e){setStatus('Não foi possível gerar o Chibi automaticamente: '+String(e?.message||e)+'. Você pode usar a IA original ou carregar uma imagem Chibi pronta abaixo.',true)}
+ finally{busy=false;el('generate').disabled=false}
+}
+el('photoFile').addEventListener('change',()=>{source=el('photoFile').files?.[0]||null;if(source)preview(source,'originalPreview')});
+el('chibiFile').addEventListener('change',()=>{const f=el('chibiFile').files?.[0];if(!f)return;if(!f.type.startsWith('image/')){setStatus('Selecione uma imagem válida.',true);return}setChibi(f);setStatus('✅ Imagem Chibi carregada. Pode prosseguir para o modelo 3D.')});
+el('generate').addEventListener('click',generate);
+el('downloadChibi').addEventListener('click',()=>{if(!chibi)return;const u=URL.createObjectURL(chibi),a=document.createElement('a');a.href=u;a.download=chibi.name||'foto3d-chibi.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),15000)});
+async function prepareTransfer(file){
+ const img=await createImageBitmap(file),max=1024,scale=Math.min(max/img.width,max/img.height,1);
+ const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);img.close?.();
+ const data=canvas.toDataURL('image/jpeg',.88);
+ if(data.length>4*1024*1024)throw Error('Imagem muito grande para transferência nesta aba.');
+ return data
+}
+el('sendTo3D').addEventListener('click',async()=>{
+ if(!chibi)return;
+ const btn=el('sendTo3D');btn.disabled=true;
+ try{
+  setStatus('Preparando imagem Chibi para o gerador 3D...');
+  const data=await prepareTransfer(chibi);
+  sessionStorage.setItem('foto3d.chibi.image',data);
+  window.location.href='./direto.html?chibi=1';
+ }catch(e){setStatus('Não foi possível enviar a imagem: '+String(e?.message||e),true);btn.disabled=false}
+});
+window.addEventListener('pagehide',()=>{if(sourceObject)URL.revokeObjectURL(sourceObject);if(chibiObject)URL.revokeObjectURL(chibiObject)});
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));
+</script></body></html>
