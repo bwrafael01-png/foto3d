@@ -1,29 +1,113 @@
-<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Foto 3D | Fotos para impressão 3D</title>
-<style>:root{color-scheme:dark;font-family:Inter,system-ui,Arial,sans-serif;background:#090f1e;color:#eaf2ff}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 10% 0,#172c55,#090f1e 52%);min-height:100vh}main{max-width:1100px;margin:auto;padding:24px}header{display:flex;align-items:center;justify-content:space-between;padding:14px 0 24px}h1{font-size:28px;margin:0}h1 em{font-style:normal;color:#55a6ff}.sub{color:#a7b5ca}section{background:#111b30;border:1px solid #263653;border-radius:18px;padding:22px;margin:15px 0}h2{font-size:19px;margin:0 0 14px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.photo{border:2px dashed #425878;border-radius:13px;text-align:center;min-height:155px;display:flex;align-items:center;justify-content:center;flex-direction:column;cursor:pointer;overflow:hidden;position:relative;background:#0b1528}.photo span{display:block;padding:8px;color:#b9c9e1}.photo img{width:100%;height:130px;object-fit:contain}.photo input{display:none}button{cursor:pointer;background:#317fea;color:white;border:0;border-radius:10px;font-weight:700;padding:14px 20px}button:disabled{opacity:.5;cursor:not-allowed}.secondary{background:#263650}input[type=number],input[type=url],select{background:#0c1629;color:white;border:1px solid #405273;border-radius:9px;padding:12px;width:100%}label{font-size:14px;color:#c6d6eb}.row{display:flex;gap:16px;align-items:end;flex-wrap:wrap}.row>div{flex:1;min-width:180px}.hint{font-size:13px;color:#9aaccc}a{color:#73bdff}#viewer{height:430px;background:#080e19;border-radius:12px;overflow:hidden}#status{white-space:pre-wrap;color:#c3d3ea;min-height:28px}.downloads{display:flex;flex-wrap:wrap;gap:10px}.downloads a{background:#1c654f;color:white;border-radius:9px;padding:12px 15px;text-decoration:none;font-weight:700}.hidden{display:none!important}@media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}main{padding:13px}#viewer{height:300px}}</style>
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><meta name="theme-color" content="#12213a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Foto 3D"></head><body><main><section style="background:#102b26;border:1px solid #32735f;border-radius:14px;padding:16px;margin:15px 0"><h2>✅ Gerar 3D sem Hugging Face</h2><p>Use o plano gratuito do Tripo Studio, com créditos mensais próprios, e importe o modelo no Foto 3D para visualizar ou baixar STL.</p><a style="background:#147b58;color:white;display:inline-block;border-radius:10px;padding:12px 18px;text-decoration:none;font-weight:700" href="./tripo.html">Abrir painel Tripo → Tencent grátis</a></section><section style="background:#12213a;border:1px solid #42699b;border-radius:14px;padding:16px;margin:15px 0"><h2>🧸 Novo: Foto → Chibi → 3D</h2><p>Transforme uma fotografia em personagem Chibi e use a imagem gerada para criar um modelo 3D.</p><a style="background:#277bea;color:white;display:inline-block;border-radius:10px;padding:12px 18px;text-decoration:none;font-weight:700" href="./chibi.html">Criar personagem Chibi</a></section><section style="background:#12213a;border:1px solid #30496d;border-radius:14px;padding:14px;margin:12px 0"><strong>📱 Instalar Foto 3D no celular</strong><p style="font-size:13px;color:#b2c9e3">Acesse pela tela inicial como aplicativo. A geração 3D continua usando internet.</p><button type="button" id="installPwa" hidden style="border:0;border-radius:9px;background:#277bea;color:white;font-weight:700;padding:11px 16px">⬇ Instalar aplicativo</button><details id="installHelp"><summary>Como adicionar à tela inicial</summary><p style="font-size:13px">Android (Chrome): menu ⋮ → Adicionar à tela inicial ou Instalar aplicativo.<br>iPhone (Safari): Compartilhar → Adicionar à Tela de Início.</p></details></section><header><div><h1>📷 Foto <em>3D</em></h1><div class="sub">Das fotografias à impressão 3D</div></div><span style="border:1px solid #395776;padding:6px 9px;border-radius:20px;font-size:12px">Versão inicial</span></header>
-<section style="border-color:#317fea;background:#112746"><h2>🚀 Gerar e baixar direto no Foto 3D (teste)</h2><p class="sub">Nova integração experimental: envie até quatro fotos e tente receber o STL diretamente. O serviço da Tencent pode impor filas, autenticação ou restringir chamadas externas.</p><p><a href="./direto.html" style="display:inline-block;background:#317fea;color:white;padding:13px 18px;border-radius:10px;text-decoration:none;font-weight:700">Testar geração e download direto ↗</a> &nbsp; <a href="./gerador.html" style="color:#9dccff">Gerador original incorporado</a></p></section><section><h2>1. Envie suas 4 fotografias</h2><p class="sub">Fotografe o mesmo objeto com fundo simples e iluminação uniforme. É possível começar com menos imagens, mas isso pode reduzir a qualidade.</p><div class="grid" id="photoGrid"></div></section>
-<section><h2>2. Configure a geração</h2><div class="row"><div><label>Comprimento do maior eixo (mm)</label><input type="number" id="size" min="10" max="1000" value="100"></div><div><label>Processamento</label><select id="mode"><option value="remote">IA multivista (servidor externo)</option><option value="demo">Demonstração da interface</option></select></div></div><p class="hint">O tamanho informado será aplicado ao arquivo após a geração. O modo demonstração não cria um modelo a partir das fotos.</p><details><summary>Configuração do servidor de IA (necessária para gerar de verdade)</summary><p class="hint">Cole o endereço HTTPS do seu servidor de reconstrução. Ele deve aceitar <code>POST /generate</code> com imagens no campo <code>images</code> e responder um arquivo STL. Não coloque senhas ou chaves de API aqui.</p><label>URL HTTPS pública do backend</label><input type="url" id="api" placeholder="https://seu-servidor.example.com"><p class="hint">O servidor deve habilitar CORS para o domínio desta página. O código do adaptador está no repositório, mas a GPU gratuita não é fornecida pelo GitHub.</p></details><p><button id="run">✨ Gerar meu modelo 3D</button></p><div id="status" role="status" aria-live="polite"></div></section>
-<section><h2>3. Prévia e downloads</h2><div id="viewer"><div style="padding:24px;color:#8e9fbb;text-align:center">A visualização 3D aparecerá aqui após a geração.</div></div><div class="downloads" style="margin-top:15px"><a id="downloadStl" class="hidden" download="foto3d.stl">⬇ Baixar STL</a><a id="download3mf" class="hidden" download="foto3d.3mf">⬇ Baixar 3MF</a></div><p class="hint">Confira dimensões, espessura e integridade da malha no fatiador antes de imprimir. Os resultados gerados por IA podem não reproduzir encaixes exatos.</p></section>
-<footer class="hint">Foto 3D — Interface gratuita e de código aberto. O processamento em GPU requer infraestrutura disponível.</footer></main>
-<script type="module">
-import * as THREE from 'https://esm.sh/three@0.170.0';
-import {OrbitControls} from 'https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js';
-import {STLLoader} from 'https://esm.sh/three@0.170.0/examples/jsm/loaders/STLLoader.js';
-import {ThreeMFExporter} from 'https://esm.sh/three@0.170.0/examples/jsm/exporters/3MFExporter.js';
-const labels=['Frente','Costas','Lado esquerdo','Lado direito'], files=[null,null,null,null], grid=document.getElementById('photoGrid');
-for(let i=0;i<4;i++){const box=document.createElement('label');box.className='photo';box.innerHTML='<span>＋<br>'+labels[i]+'</span><input type="file" accept="image/*">';const input=box.querySelector('input');input.addEventListener('change',()=>{files[i]=input.files[0]||null;const prev=box.querySelector('img');if(prev)prev.remove();if(files[i]){const img=new Image();img.src=URL.createObjectURL(files[i]);img.onload=()=>URL.revokeObjectURL(img.src);box.prepend(img)}box.querySelector('span').textContent=labels[i]+(files[i]?' ✓':'')});grid.appendChild(box)}
-const status=document.getElementById('status');let current=null;let renderer=null;const viewer=document.getElementById('viewer');
-function renderModel(geometry){if(renderer){renderer.dispose();viewer.replaceChildren();}const w=viewer.clientWidth,h=viewer.clientHeight;const scene=new THREE.Scene();scene.background=new THREE.Color('#080e19');scene.add(new THREE.HemisphereLight(0xe9f4ff,0x253151,3));const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(2,4,5);scene.add(light);const camera=new THREE.PerspectiveCamera(45,w/h,.01,100000);const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:'#5ea8ff',metalness:.15,roughness:.48,side:THREE.DoubleSide}));geometry.computeBoundingBox();const center=new THREE.Vector3();geometry.boundingBox.getCenter(center);geometry.translate(-center.x,-center.y,-center.z);geometry.computeVertexNormals();scene.add(mesh);const dimension=geometry.boundingBox.getSize(new THREE.Vector3()).length();camera.position.set(dimension*1.3,dimension*.8,dimension*1.4);const r=new THREE.WebGLRenderer({antialias:true});r.setSize(w,h);r.setPixelRatio(Math.min(devicePixelRatio,2));viewer.appendChild(r.domElement);const controls=new OrbitControls(camera,r.domElement);controls.enableDamping=true;function tick(){if(!r.domElement.isConnected)return;requestAnimationFrame(tick);controls.update();r.render(scene,camera)}tick();renderer=r;current=mesh}
-function resizeStl(bytes,size){const loader=new STLLoader();const geometry=loader.parse(bytes);geometry.computeBoundingBox();const b=geometry.boundingBox,dim=b.getSize(new THREE.Vector3());const max=Math.max(dim.x,dim.y,dim.z);if(!max||!Number.isFinite(max))throw Error('Malha STL vazia ou inválida');geometry.scale(size/max,size/max,size/max);return geometry}
-function binaryStl(g){const geo=g.index?g.toNonIndexed():g;const pos=geo.getAttribute('position');const count=pos.count/3;const buf=new ArrayBuffer(84+count*50);const dv=new DataView(buf);dv.setUint32(80,count,true);let off=84;for(let i=0;i<count;i++){const a=new THREE.Vector3().fromBufferAttribute(pos,i*3),b=new THREE.Vector3().fromBufferAttribute(pos,i*3+1),c=new THREE.Vector3().fromBufferAttribute(pos,i*3+2);const n=new THREE.Vector3().subVectors(b,a).cross(new THREE.Vector3().subVectors(c,a)).normalize();for(const v of [n,a,b,c]){dv.setFloat32(off,v.x,true);dv.setFloat32(off+4,v.y,true);dv.setFloat32(off+8,v.z,true);off+=12}off+=2}return new Blob([buf],{type:'model/stl'})}
-let urls=[];function downloadable(id,blob,name){const a=document.getElementById(id);const url=URL.createObjectURL(blob);urls.push(url);a.href=url;a.download=name;a.classList.remove('hidden')}
-async function downloads(g){urls.forEach(URL.revokeObjectURL);urls=[];downloadable('downloadStl',binaryStl(g),'foto3d.stl');try{const exporter=new ThreeMFExporter();const scene=new THREE.Scene();const m=new THREE.Mesh(g.clone(),new THREE.MeshStandardMaterial({color:0x5ea8ff}));scene.add(m);const blob=await exporter.parse(scene);downloadable('download3mf',new Blob([blob],{type:'model/3mf'}),'foto3d.3mf')}catch(e){document.getElementById('download3mf').classList.add('hidden');status.textContent+='\n3MF indisponível nesta sessão. Importe o STL no fatiador e salve como 3MF.';console.warn(e)}}
-document.getElementById('run').onclick=async()=>{const run=document.getElementById('run'),mode=document.getElementById('mode').value,size=Number(document.getElementById('size').value);if(!Number.isFinite(size)||size<10||size>1000){status.textContent='Informe um tamanho entre 10 e 1000 mm.';return}if(!files.some(Boolean)){status.textContent='Envie pelo menos uma imagem.';return}if(mode==='demo'){status.textContent='Modo demonstração: nenhuma reconstrução será realizada. Configure o servidor de IA para gerar um modelo.';return}const api=document.getElementById('api').value.trim().replace(/\/$/,'');if(!/^https:\/\//.test(api)){status.textContent='Informe a URL HTTPS do servidor de IA em Configuração do servidor.';return}run.disabled=true;status.textContent='Enviando imagens para a reconstrução na nuvem...';try{const form=new FormData();files.forEach((file,i)=>{if(file){form.append('images',file,labels[i]+'.'+(file.name.split('.').pop()||'jpg'));form.append('views',labels[i])}});const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),240000);let response;try{response=await fetch(api+'/generate',{method:'POST',body:form,signal:ctrl.signal})}finally{clearTimeout(timer)}if(!response.ok){let detail=(await response.text()).slice(0,400);throw Error('Servidor retornou '+response.status+': '+detail)}const bytes=await response.arrayBuffer();const g=resizeStl(bytes,size);renderModel(g);status.textContent='Modelo recebido! Confira a prévia e baixe o STL ou 3MF.';await downloads(g)}catch(e){status.textContent='Não foi possível gerar: '+(e.name==='AbortError'?'tempo limite de quatro minutos excedido':e.message)}finally{run.disabled=false}};
-</script><script>
-if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(e=>console.warn('PWA indisponível:',e)))}
-let deferredPwaPrompt=null;
-window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredPwaPrompt=event;const button=document.getElementById('installPwa');if(button)button.hidden=false});
-window.addEventListener('appinstalled',()=>{deferredPwaPrompt=null;const button=document.getElementById('installPwa');if(button)button.hidden=true});
-window.addEventListener('load',()=>{const button=document.getElementById('installPwa');if(!button)return;button.addEventListener('click',async()=>{if(!deferredPwaPrompt){document.getElementById('installHelp').hidden=false;return}const prompt=deferredPwaPrompt;deferredPwaPrompt=null;button.hidden=true;await prompt.prompt();const result=await prompt.userChoice;if(result.outcome!=='accepted')document.getElementById('installHelp').hidden=false})});
-</script></body></html>
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><title>Foto 3D • Oficina</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:960px;padding:20px;background:#f3f6fa;color:#15263b;font:16px system-ui}header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;font-weight:800}b{color:#1465e1}button,a,input,select{font:inherit;border:1px solid #d6deeb;background:white;color:#163251;padding:12px;border-radius:13px;text-decoration:none;cursor:pointer;font-weight:600}button:hover,a:hover{border-color:#1769ed}button:disabled{opacity:.45}button.on,.blue{background:#155eea;color:white;border-color:#155eea}section{background:white;border:1px solid #dfe6f0;border-radius:24px;padding:clamp(14px,3vw,30px);margin-top:22px}#home,#free,#paid{max-width:600px;margin:8vh auto;text-align:center;padding:38px 20px}h1{font-size:clamp(26px,5vw,38px);letter-spacing:-1.4px;margin:15px 0 5px}p,small{color:#546981;line-height:1.55}section>.choice{display:block;width:100%;margin-top:13px;padding:17px;font-size:18px}canvas{width:100%;display:block;touch-action:none;background:#f4f8ff;border-radius:16px;margin:14px auto;cursor:crosshair}input{width:85px;padding:8px}#info{margin-right:auto}#props{margin-top:12px}label{font-size:14px}hr{border:0;border-top:1px solid #dbe4ee;margin:18px 0}#notice{color:#93420b}summary{cursor:pointer} [hidden]{display:none!important}
+</style>
+<header><span>◈ Foto <b>3D</b></span><button id="back" hidden onclick="go('home')">← Início</button></header>
+<section id="home">
+<svg width="124" height="116" viewBox="0 0 124 116"><path fill="#dceaff" d="M4 86L62 55 120 86 62 116Z"/><path fill="#1458de" d="M19 28L62 50V101L19 78Z"/><path fill="#083797" d="M62 50L105 28V78L62 101Z"/><path fill="#579aff" d="M19 28L62 6 105 28 62 50Z"/><ellipse cx="62" cy="28" rx="19" ry="10" fill="#092f81"/><ellipse cx="40" cy="63" rx="10" ry="13" fill="#a5f5e6" transform="rotate(-23 40 63)"/></svg>
+<h1>O que vamos criar?</h1><p>Desenhe uma peça ou transforme uma foto em modelo 3D.</p>
+<button class="choice blue" onclick="go('free')">Grátis</button><button class="choice" onclick="go('paid')">Usar créditos</button></section>
+<section id="free" hidden><h1>Criar grátis</h1><p>O editor funciona sem internet, GPU ou créditos.</p><button class="choice blue" onclick="go('edit')">Desenhar e baixar STL</button><button class="choice" onclick="q('sites').hidden=!q('sites').hidden">Gerar por foto em outro site</button><div id="sites" hidden><p>Confira a cota gratuita e as regras de exportação antes de gerar. Os sites abrem em outra aba.</p><div class="row"><a target="_blank" rel="noopener" href="https://studio.tripo3d.ai/">Tripo Studio ↗</a><a target="_blank" rel="noopener" href="https://3d.hunyuanglobal.com/">Tencent ↗</a></div></div><a id="classic" class="choice" href="./classico.html">Mais ferramentas e Chibi</a></section>
+<section id="paid" hidden><h1>Usar créditos</h1><p>Foto para GLB com Tripo ou Tencent. As APIs podem cobrar.</p><p id="how">As APIs funcionam no computador com o servidor local. Para simular, baixe e extraia o projeto e abra testar.bat na pasta oficina-local.</p><p><a href="https://github.com/bwrafael01-png/foto3d/archive/refs/heads/main.zip">Baixar projeto</a></p><a id="api" hidden class="choice blue" href="/api.html">Escolher foto</a></section>
+<section id="edit" hidden>
+<div class="row"><b id="info">Desenho • 120 × 80 mm</b><button id="undo">Desfazer</button><button id="view">Ver em 3D</button></div>
+<hr><div class="row" id="tools"><button>↖ Mover</button><button>□ Quadrado</button><button>○ Círculo</button><button>╱ Reta</button></div>
+<canvas width="1200" height="800" id="board"></canvas>
+<small id="tip"></small>
+<div class="row" id="props" hidden><label id="dim">Lado</label><input id="size" type="number" min="1" max="120" step=".5"><label><input style="width:auto" type="checkbox" id="cut"> Fazer furo</label><button id="del">Excluir</button></div>
+<hr><div class="row"><label>Altura em mm <input id="height" type="number" value="4" min=".5" max="40" step=".5"></label><button class="blue" id="save">Baixar STL ↓</button><button id="example">Exemplo</button><button id="clear">Limpar</button></div><p role="status" id="notice"></p>
+<details><summary>Como usar</summary><p>Toque para inserir um quadrado ou círculo, ou arraste para definir o tamanho a partir do centro. Para retas, arraste de uma ponta à outra. Mover seleciona e desloca a forma. Sobreponha peças para uni-las. Furos atravessam todas as camadas. A borda da mesa recorta o desenho. A grade tem passo de 5 mm. A prévia é ilustrativa e o STL usa resolução de 0,25 mm.</p></details></section>
+<script>
+const q=id=>document.getElementById(id),c=q('board'),ctx=c.getContext('2d'),buttons=[...q('tools').children];
+function go(id){for(let s of document.querySelectorAll('section'))s.hidden=s.id!==id;q('back').hidden=id==='home'}
+if(location.origin==='http://127.0.0.1:8765'){q('classic').hidden=true;q('api').hidden=false;q('how').textContent='Confira o modo na próxima tela antes de enviar.'}
+let shapes=[],sel=-1,tool=1,history3=[],drag=null,preview=false;
+const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)),H=()=>clamp(+q('height').value||4,.5,40);
+function remember(){history3.push(JSON.stringify(shapes));if(history3.length>50)history3.shift()}
+function path(s){let p=new Path2D(),r=s.d/2;if(s.t===1)p.rect(s.x-r,s.y-r,s.d,s.d);if(s.t===2)p.arc(s.x,s.y,r,0,Math.PI*2);if(s.t===3){p.moveTo(s.x,s.y);p.lineTo(s.u,s.v)}return p}
+function layer(g,s,color){g.fillStyle=g.strokeStyle=color;g.lineCap='round';g.lineWidth=s.d;if(s.t===3)g.stroke(path(s));else g.fill(path(s))}
+function mask(){
+ let m=document.createElement('canvas');m.width=480;m.height=320;let g=m.getContext('2d');g.scale(4,4);
+ for(let cut of [false,true]){g.globalCompositeOperation=cut?'destination-out':'source-over';for(let s of shapes)if(!!s.cut===cut)layer(g,s,'#156cea')}
+ return m
+}
+function draw(){
+ ctx.resetTransform();ctx.clearRect(0,0,1200,800);ctx.scale(10,10);
+ if(preview){
+ const m=mask();ctx.setTransform(7,2,-3,4,300,120+H()*3);
+ for(let z=0;z<=H()*6;z++){ctx.drawImage(m,-3*z/34,-7*z/34,120,80)}
+ ctx.globalCompositeOperation='source-atop';ctx.fillStyle='#09297199';ctx.fillRect(-100,-200,400,400);ctx.globalCompositeOperation='source-over';ctx.drawImage(m,-18*H()/34,-42*H()/34,120,80)
+ }else{
+ for(let i=0;i<=120;i+=5)for(let j=0;j<=80;j+=5){ctx.fillStyle='#b6cbe2';ctx.fillRect(i-.13,j-.13,.26,.26)}
+ ctx.drawImage(mask(),0,0,120,80);
+ shapes.forEach((s,i)=>{if(i!==sel&&!s.cut)return;ctx.strokeStyle=s.cut?'#e04c25':'#072959';ctx.lineWidth=.35;ctx.setLineDash([1,.5]);ctx.stroke(path(s));ctx.setLineDash([])})
+ }
+ buttons.forEach((b,i)=>b.className=i===tool?'on':'');
+ q('view').textContent=preview?'Voltar ao desenho':'Ver em 3D';q('tools').hidden=preview;
+ q('tip').textContent=preview?'Prévia da peça em relevo. Altere a altura abaixo.':['Toque em uma forma para editar ou arraste para mover.','Toque para inserir ou arraste para ajustar o quadrado.','Toque para inserir ou arraste para ajustar o círculo.','Arraste entre dois pontos para desenhar uma reta.'][tool];
+ let s=shapes[sel];q('props').hidden=!s||preview;if(s){q('size').value=s.d;q('dim').textContent=['','Lado','Diâmetro','Largura'][s.t]+' (mm)';q('cut').checked=!!s.cut}
+ q('undo').disabled=!history3.length;q('save').disabled=!shapes.length
+}
+function update(){q('notice').textContent='';draw()}
+buttons.forEach((b,i)=>b.onclick=()=>{tool=i;sel=-1;update()});
+function point(e){let r=c.getBoundingClientRect();return [clamp(Math.round((e.clientX-r.left)*240/r.width)/2,0,120),clamp(Math.round((e.clientY-r.top)*160/r.height)/2,0,80)]}
+c.onpointerdown=e=>{
+ if(preview||drag)return;
+ let [x,y]=point(e);c.setPointerCapture(e.pointerId);
+ if(tool){remember();sel=shapes.push({x,y,u:x,v:y,t:tool,d:tool===3?5:20})-1}
+ else{sel=shapes.findLastIndex(s=>{ctx.lineWidth=s.d+1;ctx.lineCap='round';return s.t===3?ctx.isPointInStroke(path(s),10*x,10*y):ctx.isPointInPath(path(s),10*x,10*y)});if(sel>=0)remember()}
+ if(sel>=0)drag={x,y,s:{...shapes[sel]},id:e.pointerId};update()
+}
+c.onpointermove=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ let [x,y]=point(e),dx=x-drag.x,dy=y-drag.y,s=shapes[sel],a=drag.s;
+ if(!tool)Object.assign(s,{x:a.x+dx,y:a.y+dy,u:a.u+dx,v:a.v+dy});
+ else if(tool===3)Object.assign(s,{u:x,v:y});
+ else if(Math.hypot(dx,dy)>1)s.d=clamp(Math.round(2*(tool===1?Math.max(Math.abs(dx),Math.abs(dy)):Math.hypot(dx,dy))),1,120);
+ draw()
+}
+c.onlostpointercapture=()=>{drag=null};
+q('size').onchange=e=>{remember();shapes[sel].d=clamp(+e.target.value,1,120);update()};
+q('cut').onchange=e=>{remember();shapes[sel].cut=e.target.checked;update()};
+q('del').onclick=()=>{remember();shapes.splice(sel,1);sel=-1;update()};
+q('undo').onclick=()=>{shapes=JSON.parse(history3.pop());sel=-1;update()};
+q('clear').onclick=()=>{remember();shapes=[];sel=-1;preview=false;update()};
+q('view').onclick=()=>{preview=!preview;draw()};
+q('height').onchange=()=>{q('height').value=H();update()};
+q('example').onclick=()=>{remember();shapes=[{x:48,y:40,t:1,d:36},{x:62,y:40,u:88,v:40,t:3,d:16},{x:88,y:40,t:2,d:26},{x:88,y:40,t:2,d:10,cut:true}];tool=0;sel=-1;preview=false;update()};
+function stl(data,h){
+ const W=482,A=new Uint8Array(W*322);
+ let minx=500,miny=400,maxx=0,maxy=0;
+ for(let y=1;y<=320;y++)for(let x=1;x<=480;x++)if(data[((320-y)*480+x-1)*4+3]>=128){
+ A[y*W+x]=1;minx=Math.min(minx,x);miny=Math.min(miny,y);maxx=Math.max(maxx,x);maxy=Math.max(maxy,y)}
+ if(!maxx)throw Error('Adicione uma forma sólida dentro da mesa.');
+ let n=0,parts=0;const seen=A.slice();
+ for(let k=W;k<A.length-W;k++)if(A[k]){
+ if(seen[k]){parts++;let todo=[k];seen[k]=0;while(todo.length){let i=todo.pop();for(let j of [i-1,i+1,i-W,i+W])if(seen[j]){seen[j]=0;todo.push(j)}}}
+ if(!A[k+W]&&((A[k+W+1]&&!A[k+1])||(A[k+W-1]&&!A[k-1])))throw Error('Há um contato só de canto. Sobreponha um pouco mais as formas ou afaste o furo.');
+ n+=4+2*(4-A[k-1]-A[k+1]-A[k-W]-A[k+W])
+ }
+ let buf=new ArrayBuffer(84+n*50),v=new DataView(buf),off=84;v.setUint32(80,n,true);
+ function tri(normal,a,b,c){for(let p of [normal,a,b,c])for(let i=0;i<3;i++){v.setFloat32(off,p[i],true);off+=4}off+=2}
+ function quad(normal,a,b,c,d){tri(normal,a,b,c);tri(normal,a,c,d)}
+ for(let y=miny;y<=maxy;y++)for(let x=minx;x<=maxx;x++){
+ let k=y*W+x;if(!A[k])continue;
+ let l=(x-minx)/4,r=l+.25,b=(y-miny)/4,t=b+.25;
+ let a=[l,b,0],d=[r,b,0],e=[r,t,0],f=[l,t,0],g=[l,b,h],i=[r,b,h],j=[r,t,h],m=[l,t,h];
+ quad([0,0,-1],a,f,e,d);quad([0,0,1],g,i,j,m);
+ if(!A[k-1])quad([-1,0,0],f,a,g,m);
+ if(!A[k+1])quad([1,0,0],d,e,j,i);
+ if(!A[k-W])quad([0,-1,0],a,d,i,g);
+ if(!A[k+W])quad([0,1,0],e,f,m,j)
+ }
+ return {buf,parts,msg:parts+' peça(s) • '+(maxx-minx+1)/4+' × '+(maxy-miny+1)/4+' × '+h+' mm'}
+}
+q('save').onclick=()=>{
+ try{
+ const {buf,parts,msg}=stl(mask().getContext('2d').getImageData(0,0,480,320).data,H());
+ if(parts>1&&!confirm(msg+'. Há partes separadas. Baixar mesmo assim?'))return;
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'model/stl'}));a.download='Foto3D.stl';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);q('notice').textContent=msg
+ }catch(e){q('notice').textContent=e.message}
+};draw()
+if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></html>

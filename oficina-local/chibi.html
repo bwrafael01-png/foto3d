@@ -1,0 +1,163 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12213a"><meta name="description" content="Transforme uma foto em personagem Chibi e use a imagem no gerador de modelos 3D."><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><title>Foto 3D · Modo Chibi</title><style>
+*{box-sizing:border-box}body{font:15px system-ui,-apple-system,Arial,sans-serif;background:#081323;color:#edf5ff;margin:0}main{max-width:950px;padding:17px;margin:auto}header{display:flex;justify-content:space-between;gap:15px;align-items:center;flex-wrap:wrap}h1{font-size:28px;margin:18px 0 5px}h2{font-size:20px}a{color:#98caff}.muted{color:#b2c4de}section{background:#12213a;border:1px solid #30496d;border-radius:15px;margin:15px 0;padding:18px}.button,button{background:#277bea;color:white;border:none;padding:13px 17px;border-radius:10px;cursor:pointer;font:700 15px system-ui;text-decoration:none;display:inline-block}.button.secondary,button.secondary{background:#2c425f}.button.green,button.green{background:#147a56}button:disabled{opacity:.5;cursor:not-allowed}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.photo{min-height:280px;border:2px dashed #416286;background:#0a182c;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;gap:12px;padding:12px}.photo img{max-width:100%;max-height:310px;object-fit:contain}.photo span{font-size:34px}input[type=file]{max-width:100%}select{width:100%;padding:12px;border-radius:9px;background:#0c1c32;color:#fff;border:1px solid #547198}label{display:block;margin-top:12px;font-weight:600}.hidden{display:none!important}#status{white-space:pre-wrap;line-height:1.6;margin-top:14px;min-height:36px;color:#b4d9ff}#status.bad{color:#ffb9b9}small{color:#b1c3dc}@media(max-width:650px){.grid{grid-template-columns:1fr}.photo{min-height:190px}header{align-items:flex-start}main{padding:12px}}
+</style></head><body><main>
+<header><div><h1>🧸 Foto 3D · Modo Chibi</h1><p class="muted">Da sua fotografia para um personagem estilizado, pronto para entrar no gerador 3D.</p></div><a href="./direto.html">← Voltar ao Foto 3D</a></header>
+<section style="border-color:#36735a;background:#102b26" id="chatgptFlow">
+<h2>✅ Modo Chibi com ChatGPT — sem gastar ZeroGPU</h2>
+<p class="muted">Passo 1: selecione sua foto abaixo e escolha o estilo do personagem. Passo 2: copie a descrição, abra o ChatGPT e envie <strong>a mesma foto</strong> com o texto copiado. Passo 3: salve a imagem produzida e importe-a aqui. O ChatGPT não recebe automaticamente a foto selecionada neste site.</p>
+<div class="actions"><button class="green" type="button" id="chatgptCopy">1 · Copiar descrição Chibi</button><a class="button green" href="https://chatgpt.com/" target="_blank" rel="noopener">2 · Abrir ChatGPT ↗</a><button type="button" class="secondary" id="chatgptImport">3 · Importar Chibi pronto</button></div>
+<p id="chatgptHelp" class="muted" role="status">Não exige GPU do Hugging Face para criar a imagem. O ChatGPT tem seus próprios limites de uso. A conversão para STL é uma etapa separada.</p>
+</section><section><h2>1. Envie uma fotografia</h2><p class="muted">Prefira foto de corpo inteiro, nítida, com fundo simples. Foto apenas do rosto pode produzir um Chibi sem corpo completo.</p>
+<div class="grid"><div><label for="photoFile">Foto original</label><div class="photo" id="originalPreview"><span>📷</span>Selecione uma foto</div><input id="photoFile" type="file" accept="image/jpeg,image/png,image/webp" style="margin-top:10px"></div><div><label>Imagem Chibi gerada</label><div class="photo" id="chibiPreview"><span>🧸</span>Seu personagem aparecerá aqui</div></div></div>
+<label for="style">Estilo do personagem</label><select id="style"><option value="toy">Chibi 3D — miniatura colecionável</option><option value="anime">Chibi anime — olhos grandes e cores vivas</option><option value="cute">Chibi fofo — cabeça grande e corpo pequeno</option></select>
+<p><small>O upload da foto nesta página serve apenas para prévia e para a opção experimental. Na opção ChatGPT, você precisa enviar a foto manualmente ao ChatGPT. O processo pode usar cota gratuita e depender da disponibilidade do servidor.</small></p>
+<p class="muted"><strong>Gerador experimental:</strong> usa a GPU gratuita e pode falhar ou esgotar sua cota. Para evitar consumo desnecessário, ele ficará bloqueado até você aceitar explicitamente tentar.</p><label style="display:flex;gap:9px;align-items:flex-start;font-weight:400;margin-top:10px"><input type="checkbox" id="allowGpu" style="margin-top:4px"> <span>Entendo que esta tentativa consome minha cota ZeroGPU e pode falhar.</span></label><div class="actions"><button id="generate" disabled>✨ Tentar com GPU do Hugging Face</button><a class="button secondary" href="https://huggingface.co/spaces/Qwen/Qwen-Image-Edit" target="_blank" rel="noopener">Abrir Qwen no Hugging Face</a><button id="copyPrompt" class="secondary" type="button">📋 Copiar instrução Chibi</button></div><div id="status" role="status" aria-live="polite">Envie uma fotografia para começar.</div><div id="altPanel" class="hidden" style="margin-top:12px;padding:14px;border:1px solid #527399;background:#0b1a30;border-radius:10px"><strong>Alternativa quando a GPU do Hugging Face falhar</strong><p class="muted">Use o editor de imagens do Qwen Chat com sua foto e a instrução Chibi. Depois salve a imagem e carregue-a abaixo. O Qwen Chat é um serviço independente deste Space; pode exigir login ou ter limites próprios.</p><div class="actions"><button type="button" class="secondary" id="altCopy">📋 Copiar instrução Chibi</button><a href="https://chat.qwen.ai/" class="button secondary" target="_blank" rel="noopener">Abrir Qwen Chat</a></div><small>Não é possível importar automaticamente o resultado do Qwen Chat: você precisa salvar a imagem e selecioná-la neste app.</small></div><details id="diagnostics" class="hidden"><summary>Detalhes técnicos do erro</summary><pre id="diagnosticText" style="white-space:pre-wrap;overflow-wrap:anywhere;color:#b1c4db;font-size:12px"></pre></details></section>
+<section style="border-color:#367963;background:#102b26"><h2>✅ Chibi para 3D sem ZeroGPU</h2><p class="muted">Se você já tem a imagem Chibi, abra o Tripo Studio, selecione HD Model H2.5 para exportação gratuita, envie a imagem e depois importe GLB ou STL no Foto 3D. O Tripo possui 200 créditos gratuitos por mês, conforme o plano vigente.</p><a class="button green" href="./tripo.html">Abrir modo Tripo gratuito</a></section><section><h2>2. Usar seu Chibi no Foto 3D</h2><p class="muted">Após criar o Chibi no ChatGPT, importe-o abaixo. Para economizar GPU, recomendamos o Tripo Studio gratuito (manual). O botão Transformar Chibi em modelo 3D abre o gerador Hugging Face, que possui cota ZeroGPU.</p>
+<div class="actions"><button class="green" id="sendTo3D" disabled>🧊 Usar gerador direto (consome ZeroGPU)</button><button id="downloadChibi" class="secondary" disabled>⬇ Baixar Chibi PNG</button></div>
+<p class="muted">Já tem uma imagem Chibi? Carregue-a abaixo para continuar sem gastar uma nova geração de imagem.</p>
+<label for="chibiFile">Carregar imagem Chibi pronta</label><input type="file" id="chibiFile" accept="image/jpeg,image/png,image/webp">
+<p><small>Uma imagem Chibi 2D não é um STL. O próximo passo utiliza o gerador de modelos 3D do Foto 3D e consome a cota correspondente.</small></p></section>
+<section><h2>Gerar GLB nesta página · modo local</h2>
+<p>Abra pelo servidor local. Para a etapa opcional de Chibi, se a sessão não existir, informe aqui seu token pessoal do Hugging Face antes de clicar em gerar Chibi. Use apenas em computador de confiança.</p>
+<input id="hfLocal" type="password" autocomplete="off" placeholder="Token HF opcional">
+<p><select id="origem"><option value="chibi">Imagem Chibi pronta</option><option value="foto">Foto original</option></select></p>
+<label><input type="checkbox" id="aceito"> Autorizo enviar a imagem aos provedores habilitados, inclusive à Tencent se faltar saldo no Tripo. APIs reais podem cobrar.</label>
+<p><button id="iniciar">Gerar GLB</button> <button id="consultar">Consultar última tarefa</button></p><p role="status" id="retorno"></p><a id="glb" class="btn" hidden target="_blank" rel="noreferrer">Abrir arquivo GLB</a></section></main>
+<script type="module">
+
+const SPACE='Qwen/Qwen-Image-Edit',HOST='https://qwen-qwen-image-edit.hf.space';
+const el=id=>document.getElementById(id);let source=null,chibi=null,sourceObject=null,chibiObject=null,busy=false;
+const setStatus=(msg,bad=false)=>{el('status').textContent=msg;el('status').classList.toggle('bad',bad)};
+function preview(file,id){
+ const area=el(id);area.replaceChildren();
+ const img=document.createElement('img');img.alt=id==='chibiPreview'?'Prévia da imagem Chibi':'Foto enviada';
+ const object=URL.createObjectURL(file);img.src=object;area.append(img);
+ if(id==='originalPreview'){if(sourceObject)URL.revokeObjectURL(sourceObject);sourceObject=object}
+ else{if(chibiObject)URL.revokeObjectURL(chibiObject);chibiObject=object}
+}
+function setChibi(file){chibi=file;preview(file,'chibiPreview');el('sendTo3D').disabled=false;el('downloadChibi').disabled=false}
+function readAuth(){
+ try{const auth=JSON.parse(sessionStorage.getItem('foto3d.hf.session')||'null');return auth&&auth.expires>Date.now()?auth.token:null}catch{return null}
+}
+function unwrap(value,depth=0){
+ if(depth>7||value==null)return null;
+ if(typeof value==='string')return value;
+ if(Array.isArray(value)){for(const v of value){const u=unwrap(v,depth+1);if(u)return u}return null}
+ if(typeof value==='object'){for(const key of ['url','value','data','path','file','name']){if(value[key]!=null){const u=unwrap(value[key],depth+1);if(u)return u}}}
+ return null
+}
+function imageUrl(value){
+ const v=unwrap(value);if(!v)return null;
+ if(/^https:\/\//i.test(v))return v;
+ if(v.startsWith('/gradio_api/file='))return HOST+v;
+ if(v.startsWith('/file='))return HOST+v;
+ if(v.startsWith('/'))return HOST+'/gradio_api/file='+encodeURIComponent(v);
+ return null
+}
+function prompt(){
+ const core='Transform the person from the reference photo into ONE full-body adorable 3D chibi collectible character, single person, large round head, small complete body, standing, clean detailed sculpted forms, well-defined facial features, preserve identity, hairstyle, outfit and clothing colors. Centered character, isolated on plain neutral white background. No text, no labels, no extra people, no cropped legs, no objects blocking the body.';
+ const style=el('style').value;
+ return core+(style==='anime'?' Expressive anime-style eyes, clean stylized anime colors.':style==='cute'?' Extra cute toy proportions, plush-like round shapes.':' Premium resin toy figurine aesthetic, smooth detailed sculpt, soft studio lighting.');
+}
+function explainGenerationFailure(error){
+ const message=String(error?.message||error||'Erro desconhecido');
+ const details=JSON.stringify({name:error?.name||'Error',message,code:error?.code||null,status:error?.status||null},null,2);
+ el('diagnostics').classList.remove('hidden');el('diagnosticText').textContent=details;el('altPanel').classList.remove('hidden');
+ if(/quota exceeded|gpu quota|runs limit|gpu duration|maximum allowed duration/i.test(message))return 'A cota ou o tempo máximo de GPU do Hugging Face impediu esta geração. Sua foto não está necessariamente com problema.';
+ if(/runtimeerror|application error|app error|internal server|error 500|503/i.test(message))return 'O servidor de IA apresentou um erro interno (RuntimeError). Os parâmetros enviados seguem a interface publicada do serviço, mas não é possível corrigir a GPU do provedor a partir desta página.';
+ if(/unauthorized|401|403|authentication|token/i.test(message))return 'A autenticação não foi aceita pelo provedor. Volte ao Foto 3D e conecte novamente sua conta Hugging Face.';
+ return 'O serviço externo não concluiu a geração: '+message;
+}
+async function copyChibiPrompt(){
+ const value=prompt();
+ try{await navigator.clipboard.writeText(value);setStatus('✅ Descrição copiada! Abra o ChatGPT, anexe a sua foto e cole a descrição. Salve a imagem gerada e importe-a aqui.');el('chatgptHelp').textContent='✅ Descrição copiada. Não esqueça de enviar a fotografia no ChatGPT.'}
+ catch{setStatus('Não foi possível copiar automaticamente. Use a instrução: '+value)}
+}
+el('copyPrompt').addEventListener('click',copyChibiPrompt);
+el('chatgptCopy').addEventListener('click',copyChibiPrompt);
+el('chatgptImport').addEventListener('click',()=>{el('chibiFile').scrollIntoView({behavior:'smooth',block:'center'});el('chibiFile').click()});
+el('allowGpu').addEventListener('change',()=>{el('generate').disabled=!el('allowGpu').checked||busy});
+el('altCopy').addEventListener('click',copyChibiPrompt);
+async function generate(){
+ if(busy)return;
+ if(!source){setStatus('Escolha primeiro uma foto original.',true);return}
+ if(source.size>10*1024*1024){setStatus('A foto deve ter até 10 MB.',true);return}
+ const token=readAuth()||el("hfLocal").value.trim();
+ if(!token){setStatus('Informe o token HF no painel local abaixo ou use a sessão do Foto 3D. A geração depende da cota da sua conta.',true);return}
+ busy=true;el('generate').disabled=true;el('diagnostics').classList.add('hidden');el('altPanel').classList.add('hidden');
+ try{
+  setStatus('Conectando à IA de imagens no Hugging Face...');
+  const {Client,handle_file}=await import("https://esm.sh/@gradio/client");const client=await Client.connect(SPACE,{token});
+  const api=await client.view_api(),endpoints=api?.named_endpoints||{};
+  const endpoint=Object.keys(endpoints).find(k=>(/infer|predict|run/i.test(k))&&(endpoints[k]?.parameters?.length===7));
+  if(!endpoint)throw Error('A API do Space oficial não corresponde aos sete parâmetros esperados. Endpoint disponível: '+Object.entries(endpoints).map(([name,spec])=>name+' ('+(spec.parameters?.length??'?')+')').join(', '));
+  setStatus('Gerando personagem Chibi no Space oficial Qwen. A solicitação pode aguardar fila gratuita...');
+  // Interface pública do Qwen/Qwen-Image-Edit: imagem, prompt, seed, randomize, guidance, steps, rewrite_prompt.
+  const response=await client.predict(endpoint,[handle_file(source),prompt(),Math.floor(Math.random()*1000000),false,4.0,20,false]);
+  const url=imageUrl(response?.data?.[0]||response?.data||response);
+  if(!url)throw Error('A IA respondeu sem disponibilizar uma imagem para download.');
+  const download=await fetch(url);
+  if(!download.ok)throw Error('Não foi possível recuperar a imagem gerada (HTTP '+download.status+').');
+  const blob=await download.blob();
+  if(!blob.type.startsWith('image/'))throw Error('O serviço retornou um arquivo que não é imagem.');
+  const type=blob.type==='image/png'?'image/png':'image/jpeg';
+  setChibi(new File([blob],type==='image/png'?'foto3d-chibi.png':'foto3d-chibi.jpg',{type}));
+  setStatus('✅ Chibi gerado! Confira a imagem e clique em Transformar Chibi em modelo 3D.');
+ }catch(e){setStatus('⚠ '+explainGenerationFailure(e)+'\n\nSe não conseguir gerar aqui, use a alternativa Qwen Chat abaixo e carregue a imagem pronta para continuar no Foto 3D.',true)}
+ finally{busy=false;el('generate').disabled=!el('allowGpu').checked}
+}
+el('photoFile').addEventListener('change',()=>{chibi=null;el('sendTo3D').disabled=el('downloadChibi').disabled=true;el('chibiPreview').replaceChildren();source=el('photoFile').files?.[0]||null;if(source)preview(source,'originalPreview')});
+el('chibiFile').addEventListener('change',()=>{const f=el('chibiFile').files?.[0];if(!f)return;if(!f.type.startsWith('image/')){setStatus('Selecione uma imagem válida.',true);return}setChibi(f);setStatus('✅ Imagem Chibi carregada. Escolha o Tripo gratuito para gerar 3D sem ZeroGPU, ou o gerador direto do Hugging Face se ainda tiver cota.')});
+el('generate').addEventListener('click',generate);
+el('downloadChibi').addEventListener('click',()=>{if(!chibi)return;const u=URL.createObjectURL(chibi),a=document.createElement('a');a.href=u;a.download=chibi.name||'foto3d-chibi.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),15000)});
+async function prepareTransfer(file){
+ const img=await createImageBitmap(file),max=1024,scale=Math.min(max/img.width,max/img.height,1);
+ const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);img.close?.();
+ const data=canvas.toDataURL('image/jpeg',.88);
+ if(data.length>4*1024*1024)throw Error('Imagem muito grande para transferência nesta aba.');
+ return data
+}
+el('sendTo3D').addEventListener('click',async()=>{
+ if(!chibi)return;
+ const btn=el('sendTo3D');btn.disabled=true;
+ try{
+  setStatus('Preparando imagem Chibi para o gerador 3D...');
+  const data=await prepareTransfer(chibi);
+  sessionStorage.setItem('foto3d.chibi.image',data);
+  window.location.href='./direto.html?chibi=1';
+ }catch(e){setStatus('Não foi possível enviar a imagem: '+String(e?.message||e),true);btn.disabled=false}
+});
+window.addEventListener('pagehide',()=>{if(sourceObject)URL.revokeObjectURL(sourceObject);if(chibiObject)URL.revokeObjectURL(chibiObject)});
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));
+
+let esperando=false;
+async function executar(consulta){
+ if(esperando)return;
+ const msg=el('retorno'), foto=el('origem').value==='foto'?source:chibi;
+ if(!consulta&&(!foto||!el('aceito').checked||busy)){msg.textContent='Confira a imagem escolhida, aguarde o Chibi e marque a autorização.';return}
+ esperando=true;el('iniciar').disabled=true;el('glb').hidden=true;
+ try{
+ let tarefa=JSON.parse(sessionStorage.getItem('job3d')||'null');
+ if(consulta&&!tarefa)throw Error('Nenhuma tarefa salva nesta aba.');
+ if(!consulta&&tarefa&&!confirm('Já existe uma tarefa salva. Criar outra pode consumir créditos. Continuar?'))return;
+ msg.textContent='Consultando o servidor local…';
+ for(let n=0;n<120;n++){
+ const criar=!consulta&&n===0;
+ const r=await fetch(criar?'/nova':'/consulta',{method:'POST',headers:{'X-Foto':'1'},body:criar?foto:JSON.stringify(tarefa)});
+ if(!r.headers.get('content-type')?.includes('application/json'))throw Error('Abra pelo servidor local.');
+ const j=await r.json();
+ if(j.erro)throw Error(j.erro);
+ if(criar){tarefa=j;sessionStorage.setItem('job3d',JSON.stringify(j))}
+ msg.textContent=tarefa.aviso+' '+(j.estado||'Tarefa aceita')+' · '+tarefa.id;
+ if(j.url){el('glb').href=j.url;el('glb').hidden=false;return}
+ if(j.fim)return;
+ await new Promise(resolve=>setTimeout(resolve,5000))
+ }
+ msg.textContent+=' · Consulta pausada. Use Consultar última tarefa.';
+ }catch(e){msg.textContent=e.message+' Confira a tarefa antes de reenviar.'}
+ finally{esperando=false;el('iniciar').disabled=false}
+}
+el('iniciar').onclick=()=>executar(false);
+el('consultar').onclick=()=>executar(true);
+</script></body></html>

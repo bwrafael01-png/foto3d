@@ -1,0 +1,35 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12213a"><meta name="description" content="Transforme uma foto em personagem Chibi e use a imagem no gerador de modelos 3D."><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><title>Foto 3D • Créditos</title><style>
+*{box-sizing:border-box}body{font:15px system-ui,-apple-system,Arial,sans-serif;background:#081323;color:#edf5ff;margin:0}main{max-width:950px;padding:17px;margin:auto}header{display:flex;justify-content:space-between;gap:15px;align-items:center;flex-wrap:wrap}h1{font-size:28px;margin:18px 0 5px}h2{font-size:20px}a{color:#98caff}.muted{color:#b2c4de}section{background:#12213a;border:1px solid #30496d;border-radius:15px;margin:15px 0;padding:18px}.button,button{background:#277bea;color:white;border:none;padding:13px 17px;border-radius:10px;cursor:pointer;font:700 15px system-ui;text-decoration:none;display:inline-block}.button.secondary,button.secondary{background:#2c425f}.button.green,button.green{background:#147a56}button:disabled{opacity:.5;cursor:not-allowed}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.photo{min-height:280px;border:2px dashed #416286;background:#0a182c;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;gap:12px;padding:12px}.photo img{max-width:100%;max-height:310px;object-fit:contain}.photo span{font-size:34px}input[type=file]{max-width:100%}select{width:100%;padding:12px;border-radius:9px;background:#0c1c32;color:#fff;border:1px solid #547198}label{display:block;margin-top:12px;font-weight:600}.hidden{display:none!important}#status{white-space:pre-wrap;line-height:1.6;margin-top:14px;min-height:36px;color:#b4d9ff}#status.bad{color:#ffb9b9}small{color:#b1c3dc}@media(max-width:650px){.grid{grid-template-columns:1fr}.photo{min-height:190px}header{align-items:flex-start}main{padding:12px}}
+</style></head><body><main style="max-width:570px"><a href="/">← Foto 3D</a><p>Escolha uma foto ou um Chibi pronto. PNG ou JPEG até 6 MB.</p><input id="arquivo" type="file" accept="image/png,image/jpeg"><section><h2>Gerar GLB nesta página · modo local</h2>
+<label><input type="checkbox" id="aceito"> Autorizo enviar a imagem aos provedores habilitados, inclusive à Tencent se faltar saldo no Tripo. APIs reais podem cobrar.</label>
+<p><button id="iniciar">Gerar GLB</button> <button id="consultar">Consultar última tarefa</button></p><p role="status" id="retorno"></p><a id="glb" class="btn" hidden target="_blank" rel="noreferrer">Abrir arquivo GLB</a></section><p><a href="chibi.html">Preparar Chibi opcional</a></p></main><script>const el=id=>document.getElementById(id);
+let esperando=false;
+async function executar(consulta){
+ if(esperando)return;
+ const msg=el('retorno'), foto=el('arquivo').files[0];
+ if(!consulta&&(!foto||!el('aceito').checked)){msg.textContent='Confira a imagem escolhida, marque a autorização.';return}
+ esperando=true;el('iniciar').disabled=true;el('glb').hidden=true;
+ try{
+ let tarefa=JSON.parse(sessionStorage.getItem('job3d')||'null');
+ if(consulta&&!tarefa)throw Error('Nenhuma tarefa salva nesta aba.');
+ if(!consulta&&tarefa&&!confirm('Já existe uma tarefa salva. Criar outra pode consumir créditos. Continuar?'))return;
+ msg.textContent='Consultando o servidor local…';
+ for(let n=0;n<120;n++){
+ const criar=!consulta&&n===0;
+ const r=await fetch(criar?'/nova':'/consulta',{method:'POST',headers:{'X-Foto':'1'},body:criar?foto:JSON.stringify(tarefa)});
+ if(!r.headers.get('content-type')?.includes('application/json'))throw Error('Abra pelo servidor local.');
+ const j=await r.json();
+ if(j.erro)throw Error(j.erro);
+ if(criar){tarefa=j;sessionStorage.setItem('job3d',JSON.stringify(j))}
+ msg.textContent=tarefa.aviso+' '+(j.estado||'Tarefa aceita')+' · '+tarefa.id;
+ if(j.url){el('glb').href=j.url;el('glb').hidden=false;return}
+ if(j.fim)return;
+ await new Promise(resolve=>setTimeout(resolve,5000))
+ }
+ msg.textContent+=' · Consulta pausada. Use Consultar última tarefa.';
+ }catch(e){msg.textContent=e.message+' Confira a tarefa antes de reenviar.'}
+ finally{esperando=false;el('iniciar').disabled=false}
+}
+el('iniciar').onclick=()=>executar(false);
+el('consultar').onclick=()=>executar(true);
+</script></body></html>
