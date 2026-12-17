@@ -1,0 +1,69 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12213a"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><title>Foto 3D · Tripo gratuito</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#081323;color:#edf5ff;font:15px system-ui,-apple-system,Arial,sans-serif}main{max-width:1050px;margin:auto;padding:16px}header{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}h1{font-size:27px;margin:10px 0}h2{font-size:20px}a{color:#a4d0ff}section{padding:18px;background:#12213a;border:1px solid #344e70;border-radius:14px;margin:16px 0}.muted{color:#b2c6e1}small{color:#9db5d6}.btn,button{display:inline-block;border:0;border-radius:10px;padding:12px 17px;background:#277bea;color:#fff;font:700 14px system-ui;text-decoration:none;cursor:pointer}.btn.alt,button.alt{background:#314a69}.btn.green,button.green{background:#15805b}button:disabled{opacity:.45;cursor:not-allowed}.actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}input[type=file]{display:block;padding:12px;border-radius:10px;border:1px solid #59769a;width:100%;margin:10px 0;color:#fff;background:#0a192d}#viewer{height:410px;background:#081526;border-radius:12px;overflow:hidden;display:grid;place-items:center;color:#9cb2d1}#viewer canvas{display:block}#message{white-space:pre-wrap;color:#c5def6;min-height:28px}ol li{margin:8px 0;line-height:1.5}@media(max-width:650px){#viewer{height:290px}main{padding:11px}}</style></head><body><main>
+<header><h1>🧊 Foto 3D · Tripo gratuito</h1><a href="./direto.html">← Voltar ao Foto 3D</a></header>
+<section><h2>1. Gere no Tripo Studio</h2><p class="muted">Esta opção não usa o ZeroGPU do Hugging Face. O Tripo Studio possui créditos gratuitos mensais próprios e faz a geração em seu site oficial.</p><ol><li>Abra o Tripo Studio e entre na sua conta gratuita.</li><li>Escolha <strong>Image to 3D / HD Model H2.5</strong>. No plano grátis, outras versões podem permitir prévia, mas bloquear o download.</li><li>Envie a fotografia ou a imagem Chibi, confira os créditos indicados e clique em Generate.</li><li>Depois de gerar, abra Export e salve o modelo como <strong>GLB ou STL</strong>, se a opção estiver disponível.</li><li>Volte a esta página e selecione o arquivo salvo para visualizá-lo e, se necessário, converter GLB em STL.</li></ol>
+<div class="actions"><a class="btn green" href="https://studio.tripo3d.ai/" target="_blank" rel="noopener">Abrir Tripo Studio ↗</a><a class="btn alt" href="https://www.tripo3d.ai/product-doc/studio/getting-started/pricing-credits" target="_blank" rel="noopener">Consultar limites oficiais ↗</a></div><p><small>Referência oficial em dezembro de 2026: 200 créditos/mês; H2.5 custa 15 créditos por geração. Os valores e permissões podem mudar. Créditos do Studio não são créditos da API. Não há geração automática pelo Foto 3D nesta opção.</small></p></section>
+<section><h2>2. Abra seu modelo no Foto 3D</h2><p class="muted">Importe o arquivo gerado no Tripo. O arquivo fica no seu dispositivo: não é enviado a nenhum servidor por esta página.</p><label for="modelFile">Arquivo 3D (GLB ou STL)</label><input type="file" id="modelFile" accept=".glb,.stl,model/gltf-binary,model/stl,application/sla">
+<div id="viewer">Seu modelo 3D aparecerá aqui.</div><p id="message" role="status" aria-live="polite">Selecione um arquivo para começar.</p><div class="actions"><button id="reset" class="alt" disabled>↺ Centralizar</button><button id="downloadStl" class="green" disabled>⬇ Baixar STL</button></div>
+<p><small>GLB pode ter cores e texturas; STL armazena geometria, não cores. A conversão não acrescenta detalhes perdidos nem repara automaticamente malhas abertas. Verifique escala em milímetros, paredes, furos e suportes no fatiador.</small></p></section>
+<section><h2>3. Ajustar letras e relevos</h2><p class="muted">Se a IA não reproduzir inscrições pequenas, o editor de texto do Foto 3D permite criar uma plaquinha com letras em relevo para impressão.</p><a class="btn alt" href="./texto.html">✍️ Abrir editor de letras 3D</a></section>
+</main><script type="module">
+import * as THREE from 'https://esm.sh/three@0.170.0';
+import {GLTFLoader} from 'https://esm.sh/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
+import {STLLoader} from 'https://esm.sh/three@0.170.0/examples/jsm/loaders/STLLoader.js';
+import {STLExporter} from 'https://esm.sh/three@0.170.0/examples/jsm/exporters/STLExporter.js';
+import {OrbitControls} from 'https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js';
+const el=id=>document.getElementById(id),area=el('viewer');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1b30);
+scene.add(new THREE.HemisphereLight(0xffffff,0x384968,2.2));const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(3,5,4);scene.add(key);
+let object=null,renderer=null,controls=null,camera=null,observer=null,rawBuffer=null;
+const status=(v,bad=false)=>{el('message').textContent=v;el('message').style.color=bad?'#ffb0b0':'#c5def6'};
+function releaseObject(o){if(!o)return;o.traverse(n=>{if(!n.isMesh)return;n.geometry?.dispose();for(const m of (Array.isArray(n.material)?n.material:[n.material])){if(!m)continue;for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose()}})}
+function reset(){
+ if(!object||!camera||!controls)return;
+ const box=new THREE.Box3().setFromObject(object);if(box.isEmpty())return;
+ const center=new THREE.Vector3();box.getCenter(center);
+ const size=new THREE.Vector3();box.getSize(size);const radius=Math.max(size.x,size.y,size.z,1);
+ controls.target.copy(center);camera.near=Math.max(radius*.00001,.00001);camera.far=Math.max(radius*100,100);camera.updateProjectionMatrix();
+ camera.position.set(center.x+radius*1.3,center.y+radius*.75,center.z+radius*1.4);
+ controls.minDistance=radius*.12;controls.maxDistance=radius*15;controls.update();
+}
+function init(){
+ if(renderer)return;
+ area.replaceChildren();scene.background=new THREE.Color(0x0b1b30);
+ camera=new THREE.PerspectiveCamera(45,1,.01,10000);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));area.append(renderer.domElement);
+ controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
+ const resize=()=>{if(!renderer.domElement.isConnected)return;const w=Math.max(1,area.clientWidth),h=Math.max(1,area.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)};
+ observer=new ResizeObserver(resize);observer.observe(area);resize();renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera)});
+}
+async function loadFile(file){
+ if(!file)return;
+ if(file.size>180*1024*1024)throw Error('Arquivo acima de 180 MB; tente exportar uma malha mais leve.');
+ const ext=file.name.split('.').pop().toLowerCase();if(!['stl','glb'].includes(ext))throw Error('Selecione um arquivo GLB ou STL.');
+ status('Carregando o modelo 3D...');
+ const buffer=await file.arrayBuffer();let next;
+ if(ext==='glb'){const gltf=await new GLTFLoader().parseAsync(buffer,'');next=gltf.scene}
+ else{const geometry=new STLLoader().parse(buffer);if(!geometry.getAttribute('normal'))geometry.computeVertexNormals();next=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0x69b7ff,roughness:.65,side:THREE.DoubleSide}))}
+ const box=new THREE.Box3().setFromObject(next);if(box.isEmpty())throw Error('Arquivo não contém geometria 3D.');
+ init();
+ if(object){scene.remove(object);releaseObject(object)}
+ object=next;scene.add(object);rawBuffer=ext==='stl'?new Blob([buffer],{type:'model/stl'}):null;
+ reset();el('reset').disabled=false;el('downloadStl').disabled=false;
+ let faces=0;next.traverse(n=>{if(n.isMesh&&n.geometry){const g=n.geometry;faces+=(g.index?g.index.count:g.getAttribute('position')?.count||0)/3}});
+ status('✅ '+file.name+' carregado. Cerca de '+Math.round(faces).toLocaleString('pt-BR')+' triângulos. Gire, aproxime ou baixe em STL.');
+}
+el('modelFile').addEventListener('change',async e=>{try{await loadFile(e.target.files?.[0])}catch(error){status('Não foi possível abrir o modelo: '+String(error?.message||error),true)}});
+el('reset').addEventListener('click',reset);
+el('downloadStl').addEventListener('click',()=>{
+ try{
+  if(!object)throw Error('Importe um modelo primeiro.');
+  object.updateMatrixWorld(true);
+  const blob=rawBuffer||new Blob([new STLExporter().parse(object,{binary:true})],{type:'model/stl'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='foto3d-tripo.stl';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000);
+  status('✅ STL disponível. Confira a escala e a malha no fatiador antes de imprimir.');
+ }catch(e){status(String(e?.message||e),true)}
+});
+window.addEventListener('pagehide',()=>{renderer?.setAnimationLoop(null);observer?.disconnect();controls?.dispose();releaseObject(object);renderer?.dispose()});
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));
+</script></body></html>
