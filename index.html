@@ -12,6 +12,14 @@
 <section id="edit" hidden>
 <div class="row"><b id="info">Desenho • 120 × 80 mm</b><button id="undo">Desfazer</button><button id="view">Ver em 3D</button></div>
 <hr><div class="row" id="tools"><button>↖ Mover</button><button>□ Quadrado</button><button>○ Círculo</button><button>╱ Reta</button></div>
+<details id="photoBox" style="margin-top:14px"><summary style="font-weight:650;color:#155eea">＋ Contorno da foto</summary>
+<p>Escolha uma foto com fundo liso. A imagem fica no aparelho. No esboço, linhas soltas podem formar peças separadas.</p>
+<input style="width:100%" type="file" id="photo" accept="image/jpeg,image/png,image/webp">
+<div id="options" hidden><div class="row"><select id="method"><option value="outline">Contorno</option><option value="edge">Esboço com detalhes</option><option value="solid">Silhueta cheia</option></select>
+<label>Contraste <input type="range" id="contrast" min="1" max="254" value="125" style="width:140px"></label>
+<label id="widthLabel">Traço <select id="thick"><option value="1">Fino</option><option value="3" selected>Médio</option><option value="6">Grosso</option></select></label>
+<label id="flipLabel"><input style="width:auto" type="checkbox" id="flip"> Fundo escuro</label></div>
+<canvas id="sample" style="max-width:440px"></canvas><button id="apply" class="blue">Adicionar ao desenho</button></div><p id="msgPhoto" role="status"></p></details>
 <canvas width="1200" height="800" id="board"></canvas>
 <small id="tip"></small>
 <div class="row" id="props" hidden><label id="dim">Lado</label><input id="size" type="number" min="1" max="120" step=".5"><label><input style="width:auto" type="checkbox" id="cut"> Fazer furo</label><button id="del">Excluir</button></div>
@@ -24,8 +32,8 @@ if(location.origin==='http://127.0.0.1:8765'){q('classic').hidden=true;q('api').
 let shapes=[],sel=-1,tool=1,history3=[],drag=null,preview=false;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)),H=()=>clamp(+q('height').value||4,.5,40);
 function remember(){history3.push(JSON.stringify(shapes));if(history3.length>50)history3.shift()}
-function path(s){let p=new Path2D(),r=s.d/2;if(s.t===1)p.rect(s.x-r,s.y-r,s.d,s.d);if(s.t===2)p.arc(s.x,s.y,r,0,Math.PI*2);if(s.t===3){p.moveTo(s.x,s.y);p.lineTo(s.u,s.v)}return p}
-function layer(g,s,color){g.fillStyle=g.strokeStyle=color;g.lineCap='round';g.lineWidth=s.d;if(s.t===3)g.stroke(path(s));else g.fill(path(s))}
+function path(s){let p=new Path2D(),r=s.d/2;if(s.t===4)p.rect(s.x-r,s.y-r*s.ratio,s.d,s.d*s.ratio);if(s.t===1)p.rect(s.x-r,s.y-r,s.d,s.d);if(s.t===2)p.arc(s.x,s.y,r,0,Math.PI*2);if(s.t===3){p.moveTo(s.x,s.y);p.lineTo(s.u,s.v)}return p}
+function layer(g,s,color){if(s.t===4){g.drawImage(images[s.key],s.x-s.d/2,s.y-s.d*s.ratio/2,s.d,s.d*s.ratio);return}g.fillStyle=g.strokeStyle=color;g.lineCap='round';g.lineWidth=s.d;if(s.t===3)g.stroke(path(s));else g.fill(path(s))}
 function mask(){
  let m=document.createElement('canvas');m.width=480;m.height=320;let g=m.getContext('2d');g.scale(4,4);
  for(let cut of [false,true]){g.globalCompositeOperation=cut?'destination-out':'source-over';for(let s of shapes)if(!!s.cut===cut)layer(g,s,'#156cea')}
@@ -43,9 +51,9 @@ function draw(){
  shapes.forEach((s,i)=>{if(i!==sel&&!s.cut)return;ctx.strokeStyle=s.cut?'#e04c25':'#072959';ctx.lineWidth=.35;ctx.setLineDash([1,.5]);ctx.stroke(path(s));ctx.setLineDash([])})
  }
  buttons.forEach((b,i)=>b.className=i===tool?'on':'');
- q('view').textContent=preview?'Voltar ao desenho':'Ver em 3D';q('tools').hidden=preview;
+ q('view').textContent=preview?'Voltar ao desenho':'Ver em 3D';q('tools').hidden=q('photoBox').hidden=preview;
  q('tip').textContent=preview?'Prévia da peça em relevo. Altere a altura abaixo.':['Toque em uma forma para editar ou arraste para mover.','Toque para inserir ou arraste para ajustar o quadrado.','Toque para inserir ou arraste para ajustar o círculo.','Arraste entre dois pontos para desenhar uma reta.'][tool];
- let s=shapes[sel];q('props').hidden=!s||preview;if(s){q('size').value=s.d;q('dim').textContent=['','Lado','Diâmetro','Largura'][s.t]+' (mm)';q('cut').checked=!!s.cut}
+ let s=shapes[sel];q('props').hidden=!s||preview;if(s){q('size').value=s.d;q('dim').textContent=['','Lado','Diâmetro','Largura','Largura'][s.t]+' (mm)';q('cut').checked=!!s.cut}
  q('undo').disabled=!history3.length;q('save').disabled=!shapes.length
 }
 function update(){q('notice').textContent='';draw()}
@@ -75,12 +83,67 @@ q('clear').onclick=()=>{remember();shapes=[];sel=-1;preview=false;update()};
 q('view').onclick=()=>{preview=!preview;draw()};
 q('height').onchange=()=>{q('height').value=H();update()};
 q('example').onclick=()=>{remember();shapes=[{x:48,y:40,t:1,d:36},{x:62,y:40,u:88,v:40,t:3,d:16},{x:88,y:40,t:2,d:26},{x:88,y:40,t:2,d:10,cut:true}];tool=0;sel=-1;preview=false;update()};
+const images=[];
+let gray,w,h;
+const sample=q('sample'),sc=sample.getContext('2d');
+function trace(gray,w,h,mode,t,inv,r){
+ const fg=gray.map(v=>+(inv?v>t:v<t)),pixels=new Uint8Array(w*h);
+ if(mode==='solid')return fg;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+ const i=y*w+x;
+ if(mode==='edge'){
+ if(!x||!y||x===w-1||y===h-1)continue;
+ const gx=gray[i+1-w]+2*gray[i+1]+gray[i+1+w]-gray[i-1-w]-2*gray[i-1]-gray[i-1+w];
+ const gy=gray[i+w-1]+2*gray[i+w]+gray[i+w+1]-gray[i-w-1]-2*gray[i-w]-gray[i-w+1];
+ if(gx*gx+gy*gy<4*t*t)continue
+ }else if(!fg[i]||(x&&y&&x<w-1&&y<h-1&&fg[i-1]&&fg[i+1]&&fg[i-w]&&fg[i+w]))continue;
+ for(let j=Math.max(0,y-r);j<=Math.min(h-1,y+r);j++)for(let k=Math.max(0,x-r);k<=Math.min(w-1,x+r);k++)if((k-x)**2+(j-y)**2<=r*r)pixels[j*w+k]=1
+ }
+ return pixels
+}
+function refresh(){
+ if(!gray)return;
+ let mode=q('method').value;
+ q('flipLabel').hidden=mode==='edge';q('widthLabel').hidden=mode==='solid';
+ let bits=trace(gray,w,h,mode,+q('contrast').value,q('flip').checked,+q('thick').value);
+ let im=sc.createImageData(w,h);for(let i=0;i<bits.length;i++)if(bits[i])im.data.set([21,108,234,255],4*i);
+ sc.putImageData(im,0,0);q('apply').disabled=!bits.includes(1);
+ q('msgPhoto').textContent=q('apply').disabled?'Nenhum traço encontrado. Ajuste o contraste ou troque o modo.':'O azul será transformado em material.'
+}
+for(let id of ['contrast','method','flip','thick'])q(id).oninput=refresh;
+q('photo').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ q('options').hidden=true;q('msgPhoto').textContent='Lendo imagem…';e.target.disabled=true;
+ try{
+ if(file.size>20000000)throw Error();
+ const img=await createImageBitmap(file),scale=Math.min(400/img.width,260/img.height);
+ sample.width=w=Math.max(1,Math.round(img.width*scale));sample.height=h=Math.max(1,Math.round(img.height*scale));
+ sc.fillStyle='white';sc.fillRect(0,0,w,h);sc.imageSmoothingQuality='high';sc.drawImage(img,0,0,w,h);img.close();
+ let pixels=sc.getImageData(0,0,w,h).data;gray=new Uint8Array(w*h);
+ for(let i=0;i<gray.length;i++)gray[i]=Math.round(.299*pixels[i*4]+.587*pixels[i*4+1]+.114*pixels[i*4+2]);
+ q('options').hidden=false;refresh()
+ }catch{q('msgPhoto').textContent='Use JPG, PNG ou WebP de até 20 MB.'}finally{e.target.disabled=false;e.target.value=''}
+};
+q('apply').onclick=()=>{
+ let m=document.createElement('canvas');m.width=w;m.height=h;m.getContext('2d').drawImage(sample,0,0);
+ remember();sel=shapes.push({x:60,y:40,t:4,d:w/4,ratio:h/w,key:images.push(m)-1})-1;
+ tool=0;q('photoBox').open=false;update();c.scrollIntoView({block:'center'})
+};
 function stl(data,h){
  const W=482,A=new Uint8Array(W*322);
  let minx=500,miny=400,maxx=0,maxy=0;
  for(let y=1;y<=320;y++)for(let x=1;x<=480;x++)if(data[((320-y)*480+x-1)*4+3]>=128){
  A[y*W+x]=1;minx=Math.min(minx,x);miny=Math.min(miny,y);maxx=Math.max(maxx,x);maxy=Math.max(maxy,y)}
  if(!maxx)throw Error('Adicione uma forma sólida dentro da mesa.');
+ // Evita arestas não manifold em pixels que se tocam apenas na diagonal.
+ if(shapes.some(s=>s.t===4)){
+ let changed;
+ do{changed=false;for(let y=miny;y<maxy;y++)for(let x=minx;x<maxx;x++){
+ const k=y*W+x;
+ if(A[k]&&A[k+W+1]&&!A[k+1]&&!A[k+W]){A[k+1]=1;changed=true}
+ if(!A[k]&&!A[k+W+1]&&A[k+1]&&A[k+W]){A[k]=1;changed=true}
+ }}while(changed)
+ }
  let n=0,parts=0;const seen=A.slice();
  for(let k=W;k<A.length-W;k++)if(A[k]){
  if(seen[k]){parts++;let todo=[k];seen[k]=0;while(todo.length){let i=todo.pop();for(let j of [i-1,i+1,i-W,i+W])if(seen[j]){seen[j]=0;todo.push(j)}}}
