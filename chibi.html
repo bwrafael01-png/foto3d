@@ -6,7 +6,7 @@
 <div class="grid"><div><label for="photoFile">Foto original</label><div class="photo" id="originalPreview"><span>📷</span>Selecione uma foto</div><input id="photoFile" type="file" accept="image/jpeg,image/png,image/webp" style="margin-top:10px"></div><div><label>Imagem Chibi gerada</label><div class="photo" id="chibiPreview"><span>🧸</span>Seu personagem aparecerá aqui</div></div></div>
 <label for="style">Estilo do personagem</label><select id="style"><option value="toy">Chibi 3D — miniatura colecionável</option><option value="anime">Chibi anime — olhos grandes e cores vivas</option><option value="cute">Chibi fofo — cabeça grande e corpo pequeno</option></select>
 <p><small>A imagem original será enviada a um serviço externo de IA do Hugging Face quando você clicar em Gerar Chibi. O processo pode usar cota gratuita e depender da disponibilidade do servidor.</small></p>
-<div class="actions"><button id="generate">✨ Gerar Chibi com IA</button><a class="button secondary" href="https://huggingface.co/spaces/akhaliq/Qwen-Image-Edit-2509" target="_blank" rel="noopener">Abrir IA original</a><button id="copyPrompt" class="secondary" type="button">📋 Copiar instrução Chibi</button></div><div id="status" role="status" aria-live="polite">Envie uma fotografia para começar.</div><details id="diagnostics" class="hidden"><summary>Detalhes técnicos do erro</summary><pre id="diagnosticText" style="white-space:pre-wrap;overflow-wrap:anywhere;color:#b1c4db;font-size:12px"></pre></details></section>
+<div class="actions"><button id="generate">✨ Gerar Chibi com IA</button><a class="button secondary" href="https://huggingface.co/spaces/Qwen/Qwen-Image-Edit" target="_blank" rel="noopener">Abrir IA original</a><button id="copyPrompt" class="secondary" type="button">📋 Copiar instrução Chibi</button></div><div id="status" role="status" aria-live="polite">Envie uma fotografia para começar.</div><details id="diagnostics" class="hidden"><summary>Detalhes técnicos do erro</summary><pre id="diagnosticText" style="white-space:pre-wrap;overflow-wrap:anywhere;color:#b1c4db;font-size:12px"></pre></details></section>
 <section><h2>2. Usar seu Chibi no Foto 3D</h2><p class="muted">Após criar o Chibi, envie a imagem para o gerador 3D. Ele reconstruirá o volume a partir da ilustração; o modelo final pode diferir da imagem.</p>
 <div class="actions"><button class="green" id="sendTo3D" disabled>🧊 Transformar Chibi em modelo 3D</button><button id="downloadChibi" class="secondary" disabled>⬇ Baixar Chibi PNG</button></div>
 <p class="muted">Já tem uma imagem Chibi? Carregue-a abaixo para continuar sem gastar uma nova geração de imagem.</p>
@@ -15,7 +15,7 @@
 </main>
 <script type="module">
 import {Client,handle_file} from 'https://esm.sh/@gradio/client';
-const SPACE='akhaliq/Qwen-Image-Edit-2509',HOST='https://akhaliq-qwen-image-edit-2509.hf.space';
+const SPACE='Qwen/Qwen-Image-Edit',HOST='https://qwen-qwen-image-edit.hf.space';
 const el=id=>document.getElementById(id);let source=null,chibi=null,sourceObject=null,chibiObject=null,busy=false;
 const setStatus=(msg,bad=false)=>{el('status').textContent=msg;el('status').classList.toggle('bad',bad)};
 function preview(file,id){
@@ -74,12 +74,11 @@ async function generate(){
   setStatus('Conectando à IA de imagens no Hugging Face...');
   const client=await Client.connect(SPACE,{token});
   const api=await client.view_api(),endpoints=api?.named_endpoints||{};
-  const endpoint=Object.keys(endpoints).find(k=>/edit_images|predict|generate/i.test(k)&&endpoints[k]?.parameters?.length===8);
-  if(!endpoint)throw Error('O serviço mudou a API ou está indisponível. A transformação automática Chibi não pôde ser iniciada.');
-  setStatus('Gerando personagem Chibi. A GPU gratuita pode colocar a solicitação em fila...');
-  // Esse Space exige DUAS referências de imagem. Utilizamos a mesma foto nos dois campos.
-  const file=handle_file(source);
-  const response=await client.predict(endpoint,[file,file,prompt(),Math.floor(Math.random()*1000000),1.0,'blurry, distorted face, watermark, unreadable text, duplicate person',8,1.0]);
+  const endpoint=Object.keys(endpoints).find(k=>/infer|predict|run/i.test(k)&&(endpoints[k]?.parameters?.length===7));
+  if(!endpoint)throw Error('A API do Space oficial não corresponde aos sete parâmetros esperados. Endpoint disponível: '+Object.entries(endpoints).map(([name,spec])=>name+' ('+(spec.parameters?.length??'?')+')').join(', '));
+  setStatus('Gerando personagem Chibi no Space oficial Qwen. A solicitação pode aguardar fila gratuita...');
+  // Interface pública do Qwen/Qwen-Image-Edit: imagem, prompt, seed, randomize, guidance, steps, rewrite_prompt.
+  const response=await client.predict(endpoint,[handle_file(source),prompt(),Math.floor(Math.random()*1000000),false,4.0,28,false]);
   const url=imageUrl(response?.data?.[0]||response?.data||response);
   if(!url)throw Error('A IA respondeu sem disponibilizar uma imagem para download.');
   const download=await fetch(url);
